@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Live Translator · हिंदी ⇄ తెలుగు</title>
+<title>Translator · हिंदी · తెలుగు · गढ़वाली</title>
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,8 +31,8 @@
   .brand h1 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -.02em; }
   .brand p { margin: 6px 0 0; font-size: 18px; color: var(--muted); }
   .field-label { display: block; font-size: 14px; font-weight: 500; color: var(--faint); margin-bottom: 10px; letter-spacing: .02em; }
-  .langs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .lang-btn { height: 76px; border-radius: 16px; border: 0; background: var(--soft); font-size: 26px; font-weight: 500; position: relative; }
+  .langs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lang-btn { height: 72px; border-radius: 16px; border: 0; background: var(--soft); font-size: 21px; padding: 0 4px; font-weight: 500; position: relative; }
   .lang-btn small { display: none; }
   .lang-btn.selected { background: var(--ink); color: #fff; }
   .input-wrap { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 16px; border-radius: 16px; background: var(--soft); color: var(--faint); }
@@ -105,7 +105,7 @@
       <div class="brand-mark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/></svg></div>
       <div>
         <h1>Translator</h1>
-        <p>हिंदी ⇄ తెలుగు</p>
+        <p>हिंदी · తెలుగు · गढ़वाली</p>
       </div>
     </div>
 
@@ -114,6 +114,7 @@
       <div class="langs">
         <button class="lang-btn" data-lang="hi">हिंदी<small>HINDI</small></button>
         <button class="lang-btn" data-lang="te">తెలుగు<small>TELUGU</small></button>
+        <button class="lang-btn" data-lang="gbm">गढ़वाली<small>GARHWALI</small></button>
       </div>
     </div>
 
@@ -129,7 +130,7 @@
 
     <div class="footer-links">
       <button id="shareBtn" class="link-btn" aria-label="Share app link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg> Share link</button>
-      <a class="link-btn" href="/learn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg> Practice Hindi · French</a>
+      <a class="link-btn" href="/learn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg> Practice languages</a>
     </div>
     <p class="hint">Your name and language are saved on this phone.<br>Both phones connect automatically.</p>
     <p id="supportWarn" class="hint warn" hidden>Speech recognition needs <b>Google Chrome</b>.</p>
@@ -201,8 +202,10 @@
       waiting: "వేచి ఉంది…",
     },
   };
-  const OTHER = { hi: "te", te: "hi" };
-  const VOICE_LANG = { hi: "hi-IN", te: "te-IN" };
+  // Garhwali: phones have no Garhwali recognizer or voice, so it uses the Hindi ones (same script).
+  UI.gbm = { ...UI.hi };
+  const VOICE_LANG = { hi: "hi-IN", te: "te-IN", gbm: "hi-IN" };
+  const LANG_NAME = { hi: "हिंदी", te: "తెలుగు", gbm: "गढ़वाली" };
 
   const $ = (id) => document.getElementById(id);
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -243,7 +246,7 @@
 
   function selectLang(lang, fromTap) {
     if (fromTap && window.speechSynthesis) {
-      const u = new SpeechSynthesisUtterance(lang === "hi" ? "हिंदी" : "తెలుగు");
+      const u = new SpeechSynthesisUtterance(LANG_NAME[lang]);
       u.lang = VOICE_LANG[lang];
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     }

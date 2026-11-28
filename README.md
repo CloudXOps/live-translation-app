@@ -37,6 +37,10 @@ These steps use **Render** (render.com). Railway, Fly.io and similar hosts work 
 
 Free hosts may go to sleep when unused, so the first load can take about 30 seconds.
 
+## Languages
+
+Each phone picks its own language: **Hindi**, **Telugu** or **Garhwali**. The app translates between whatever the two phones chose (for example Garhwali ⇄ Hindi, or Hindi ⇄ Telugu). Phones have no Garhwali speech recognition or voice, so Garhwali uses the Hindi mic and voice (same Devanagari script). Claude's Garhwali is less polished than its Hindi.
+
 ## Using it
 
 1. Each person opens the app link, picks their language and types their name once. The phone remembers both.

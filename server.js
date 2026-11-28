@@ -1,4 +1,4 @@
-// Hindi <-> Telugu live translator — server
+// Live translator (Hindi, Telugu, Garhwali) — server
 // Holds the Claude API key, relays messages between the two phones in a room,
 // and streams translations from Claude to the listener as they are generated.
 
@@ -24,8 +24,14 @@ const anthropic = new Anthropic(); // reads ANTHROPIC_API_KEY from the environme
 const LANGS = {
   hi: { name: "Hindi", script: "Devanagari" },
   te: { name: "Telugu", script: "Telugu" },
+  gbm: {
+    name: "Garhwali", script: "Devanagari",
+    note: "Garhwali (गढ़वाली) is the language of Garhwal, Uttarakhand, written in Devanagari. " +
+      "When translating INTO Garhwali, write natural spoken Garhwali, not Hindi (Garhwali words and verb forms, e.g. कख = where, छौं/छ = am/is); " +
+      "if unsure of a Garhwali word, use the form most Garhwali speakers would understand. " +
+      "When translating FROM Garhwali, note that it reaches you through a Hindi speech recognizer, so it may be spelled like Hindi.",
+  },
 };
-const OTHER = { hi: "te", te: "hi" };
 
 const MAX_TEXT = 1000;     // characters per utterance
 const HISTORY_TURNS = 6;   // recent turns sent as context
@@ -330,9 +336,11 @@ function broadcastPresence(roomCode) {
 }
 
 function buildSystemPrompt(src, tgt) {
+  const notes = [LANGS[src].note, LANGS[tgt].note].filter(Boolean).filter((n, i, a) => a.indexOf(n) === i);
   return (
     `You are a live interpreter between two people talking on their phones. ` +
-    `One speaks only Hindi, the other speaks only Telugu.\n\n` +
+    `One speaks only ${LANGS[src].name}, the other speaks only ${LANGS[tgt].name}.\n` +
+    (notes.length ? notes.join("\n") + "\n" : "") + `\n` +
     `Translate the speaker's message from ${LANGS[src].name} into natural, everyday spoken ` +
     `${LANGS[tgt].name}, written in ${LANGS[tgt].script} script.\n` +
     `- Translate the meaning, tone and politeness level — not word for word.\n` +
@@ -376,7 +384,6 @@ async function handleSpeech(ws, rawText) {
   if (!text) return;
 
   const src = ws.lang;
-  const tgt = OTHER[src];
   const id = crypto.randomUUID();
   const listeners = partnersOf(ws);
 
@@ -390,25 +397,29 @@ async function handleSpeech(ws, rawText) {
   for (const l of listeners) send(l, { type: "incoming_start", id });
 
   const history = room.history.slice(-HISTORY_TURNS);
-  let translation = "";
 
   try {
-    const stream = anthropic.messages.stream({
-      model: MODEL,
-      max_tokens: 400,
-      system: buildSystemPrompt(src, tgt),
-      messages: [{ role: "user", content: buildUserContent(history, text) }],
-    });
-
-    stream.on("text", (chunk) => {
-      translation += chunk;
-      for (const l of listeners) send(l, { type: "chunk", id, text: chunk });
-    });
-
-    await stream.finalMessage();
-    translation = translation.trim();
-
-    for (const l of listeners) send(l, { type: "done", id, text: translation });
+    // Each listener hears the message in their own language (same language: passed through as is).
+    for (const tgt of [...new Set(listeners.map((l) => l.lang))]) {
+      const group = listeners.filter((l) => l.lang === tgt);
+      if (tgt === src) {
+        for (const l of group) send(l, { type: "done", id, text });
+        continue;
+      }
+      let translation = "";
+      const stream = anthropic.messages.stream({
+        model: MODEL,
+        max_tokens: 400,
+        system: buildSystemPrompt(src, tgt),
+        messages: [{ role: "user", content: buildUserContent(history, text) }],
+      });
+      stream.on("text", (chunk) => {
+        translation += chunk;
+        for (const l of group) send(l, { type: "chunk", id, text: chunk });
+      });
+      await stream.finalMessage();
+      for (const l of group) send(l, { type: "done", id, text: translation.trim() });
+    }
     send(ws, { type: "delivered", id });
 
     room.history.push({ lang: src, text });
