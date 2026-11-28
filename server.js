@@ -33,7 +33,7 @@ const HISTORY_TURNS = 6;   // recent turns sent as context
 const app = express();
 // Serve only the app's own files (everything sits in one folder for easy upload).
 // Works whether the files were uploaded flat or inside a "public" folder.
-const PUBLIC_FILES = ["index.html", "manifest.json", "sw.js", "icon-192.png", "icon-512.png"];
+const PUBLIC_FILES = ["index.html", "learn.html", "manifest.json", "manifest-learn.json", "sw.js", "icon-192.png", "icon-512.png"];
 function findFile(name) {
   for (const dir of [__dirname, path.join(__dirname, "public")]) {
     const p = path.join(dir, name);
@@ -46,11 +46,130 @@ app.get(["/", "/index.html"], (_req, res) => {
   res.set("Cache-Control", "no-cache"); // phones always check for the newest version
   p ? res.sendFile(p) : res.status(500).send("index.html is missing — upload it to the same place as server.js.");
 });
+app.get("/learn", (_req, res) => {
+  const p = findFile("learn.html");
+  res.set("Cache-Control", "no-cache");
+  p ? res.sendFile(p) : res.status(404).send("learn.html is missing.");
+});
 app.get("/:file", (req, res, next) => {
   const p = PUBLIC_FILES.includes(req.params.file) && findFile(req.params.file);
   p ? res.sendFile(p) : next();
 });
 app.get("/health", (_req, res) => res.send("ok"));
+
+// =====================================================================
+// Learn Hindi: tutor conversation + sentence drills (plain HTTP, one user)
+// =====================================================================
+app.use("/api", express.json({ limit: "32kb" }));
+
+// Light per-IP rate limit so a leaked link can't burn through your credits.
+const hits = new Map();
+function rateLimited(req) {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+  const now = Date.now();
+  const recent = (hits.get(ip) || []).filter((t) => now - t < 60000);
+  recent.push(now);
+  hits.set(ip, recent);
+  return recent.length > 40;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of hits) if (!v.some((t) => now - t < 60000)) hits.delete(k);
+}, 60000);
+
+const clip = (x, n) => String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+const TOPICS = ["Everyday chat", "Introduce yourself", "Food & cooking", "Shopping", "Directions & travel", "Family", "Work", "Health"];
+const LEVEL = "an English speaker who already knows some Hindi (about A2: basic phrases, simple present and past tense)";
+const ROMAN = "roman = simple English-letter transliteration as Indians type it in chats (e.g. \"aap kaise hain\"), no diacritics";
+
+async function askJSON(system, messages, maxTokens = 700) {
+  const msg = await anthropic.messages.create({ model: MODEL, max_tokens: maxTokens, system, messages });
+  const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("The tutor's answer was not in the expected format.");
+  return JSON.parse(text.slice(start, end + 1));
+}
+
+function apiHandler(fn) {
+  return async (req, res) => {
+    if (rateLimited(req)) return res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
+    try {
+      res.json(await fn(req.body || {}));
+    } catch (err) {
+      console.error("Learn API failed:", err?.status || "", err?.message || err);
+      res.status(500).json({ error: explainError(err) });
+    }
+  };
+}
+
+// Conversation with a tutor. Body: { topic, history: [{role:"assistant"|"user", text}], text }
+app.post("/api/tutor", apiHandler(async (body) => {
+  const topic = TOPICS.includes(body.topic) ? body.topic : TOPICS[0];
+  let history = Array.isArray(body.history) ? body.history : [];
+  history = history
+    .filter((h) => h && (h.role === "user" || h.role === "assistant"))
+    .map((h) => ({ role: h.role, content: clip(h.text, 600) }))
+    .filter((h) => h.content);
+  // Keep the last turns, starting on a tutor turn so roles alternate after the opening line.
+  if (history.length > 15) history = history.slice(history.length - 15);
+  while (history.length && history[0].role !== "assistant") history.shift();
+  const text = clip(body.text, 600);
+
+  const system =
+    `You are a warm, patient Hindi tutor having a spoken conversation with ${LEVEL}. Topic: ${topic}.\n` +
+    `The learner's words come from speech recognition, so they may contain recognition slips or English words.\n` +
+    `Each turn:\n` +
+    `1. If the learner's Hindi had a mistake, unnatural phrasing or English words, give the corrected, natural version and a short friendly explanation. If it was fine, correction is null. Never correct pure recognition spelling slips.\n` +
+    `2. Reply naturally in simple everyday Hindi: 1–2 short sentences, common words, then one easy question to keep them talking.\n` +
+    `Answer ONLY with JSON, no other text:\n` +
+    `{"correction": null or {"hi": "corrected sentence in Devanagari", "roman": "...", "note": "max 20 English words: what changed and why"},\n` +
+    ` "reply": {"hi": "your reply in Devanagari", "roman": "...", "en": "English meaning"},\n` +
+    ` "words": [0 to 2 useful words from your reply: {"hi": "...", "roman": "...", "en": "..."}]}\n` +
+    ROMAN + ".";
+
+  const messages = [{ role: "user", content: "(Start the conversation: greet me and ask a simple question about the topic.)" }];
+  for (const h of history) messages.push(h);
+  if (text) messages.push({ role: "user", content: text });
+  else if (messages.length > 1) messages.push({ role: "user", content: "(I didn't say anything. Ask me again more simply.)" });
+  // Roles must alternate: merge any accidental repeats.
+  const merged = [];
+  for (const m of messages) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === m.role) last.content += "\n" + m.content;
+    else merged.push({ ...m });
+  }
+  return askJSON(system, merged);
+}));
+
+// Next drill sentence. Body: { topic, previous: ["english sentence", ...] }
+app.post("/api/drill/next", apiHandler(async (body) => {
+  const topic = TOPICS.includes(body.topic) ? body.topic : TOPICS[0];
+  const previous = (Array.isArray(body.previous) ? body.previous : []).slice(-15).map((p) => clip(p, 120));
+  const system =
+    `You create speaking drills for ${LEVEL}. Topic: ${topic}.\n` +
+    `Give ONE everyday English sentence (4–9 words) that is useful in real life, and its most natural spoken Hindi.\n` +
+    `Vary grammar (questions, past tense, polite requests, negatives). Do not repeat or closely copy these: ${JSON.stringify(previous)}.\n` +
+    `Answer ONLY with JSON: {"en": "...", "hi": "Devanagari", "roman": "...", "hint": "1–3 key Hindi words with meanings, e.g. 'paani = water, chahiye = need'"}\n` +
+    ROMAN + ".";
+  return askJSON(system, [{ role: "user", content: "Next sentence, please." }], 300);
+}));
+
+// Check a drill answer. Body: { en, hi, said }
+app.post("/api/drill/check", apiHandler(async (body) => {
+  const en = clip(body.en, 200), hi = clip(body.hi, 200), said = clip(body.said, 400);
+  if (!said) return { verdict: "wrong", better: { hi, roman: "" }, note: "I didn't hear anything. Tap the mic and try again." };
+  const system =
+    `You check spoken Hindi answers from ${LEVEL}. Be encouraging and fair.\n` +
+    `The answer came through speech recognition: ignore spelling slips, punctuation and small recognition errors.\n` +
+    `Accept any natural Hindi with the same meaning, not only the model answer.\n` +
+    `verdict: "correct" (right meaning, natural grammar), "close" (meaning clear but a small grammar or word mistake), "wrong" (meaning not conveyed).\n` +
+    `better: the best correct version, staying as close as possible to what the learner said.\n` +
+    `Answer ONLY with JSON: {"verdict": "correct"|"close"|"wrong", "better": {"hi": "...", "roman": "..."}, "note": "max 25 English words: what was good, and the one thing to fix"}\n` +
+    ROMAN + ".";
+  const content = `English: ${en}\nModel Hindi answer: ${hi}\nLearner said: ${said}`;
+  return askJSON(system, [{ role: "user", content }], 300);
+}));
 
 const server = createServer(app);
 const wss = new WebSocketServer({ server });

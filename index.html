@@ -3,173 +3,189 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>हिंदी ⇄ తెలుగు</title>
-<meta name="theme-color" content="#1f6feb">
+<title>Live Translator · हिंदी ⇄ తెలుగు</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Telugu:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-192.png">
 <style>
   :root {
-    --bg: #f5f6f8; --card: #fff; --text: #1b1f24; --muted: #6b7280;
-    --accent: #1f6feb; --rec: #d93025; --ok: #188038; --line: #e5e7eb;
+    --bg: #f6f7f9; --surface: #ffffff; --text: #111827; --muted: #6b7280; --faint: #9ca3af;
+    --line: #e5e7eb; --line-strong: #d1d5db;
+    --primary: #2563eb; --primary-soft: #eff4ff;
+    --mic: #128c7e; --rec: #dc2626; --ok: #16a34a; --danger: #b91c1c; --danger-soft: #fef2f2;
+    --radius: 14px;
+    --shadow-sm: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+    --font: "Inter", "Noto Sans Devanagari", "Noto Sans Telugu", system-ui, -apple-system, sans-serif;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; margin: 0; }
-  body {
-    font-family: system-ui, -apple-system, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Telugu", sans-serif;
-    background: var(--bg); color: var(--text);
-    display: flex; flex-direction: column;
-  }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+  button { font-family: inherit; cursor: pointer; }
+  svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   .screen { display: none; flex: 1; flex-direction: column; min-height: 0; }
   .screen.active { display: flex; }
 
-  /* Setup */
-  #setup { padding: 24px 20px; gap: 18px; justify-content: center; max-width: 480px; margin: 0 auto; width: 100%; }
-  h1 { margin: 0; font-size: 28px; text-align: center; }
-  .langs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  /* ---------- Setup ---------- */
+  #setup { justify-content: center; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
+  .setup-card { width: 100%; max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-mark { width: 48px; height: 48px; border-radius: 12px; background: var(--primary); display: flex; align-items: center; justify-content: center; color: #fff; }
+  .brand-mark svg.i { width: 26px; height: 26px; }
+  .brand h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .brand p { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
+  .field-label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .langs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .lang-btn {
-    font-size: 34px; padding: 30px 8px; border-radius: 16px; border: 3px solid var(--line);
-    background: var(--card); cursor: pointer; color: var(--text);
+    position: relative; height: 84px; border-radius: var(--radius); border: 1.5px solid var(--line); background: var(--surface);
+    color: var(--text); font-size: 26px; font-weight: 600; box-shadow: var(--shadow-sm); transition: border-color .15s, background .15s;
   }
-  .lang-btn.selected { border-color: var(--accent); background: #e8f0fe; }
-  label { font-size: 15px; color: var(--muted); }
-  .room-row { display: flex; gap: 8px; }
-  .name-wrap {
-    flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 14px;
-    border-radius: 12px; border: 2px solid var(--line); background: var(--card);
+  .lang-btn small { display: block; font-size: 12px; font-weight: 600; color: var(--faint); letter-spacing: .06em; margin-top: 2px; font-family: Inter, sans-serif; }
+  .lang-btn.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+  .lang-btn.selected::after {
+    content: ""; position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat;
   }
-  .name-wrap svg { width: 30px; height: 30px; fill: var(--accent); flex: none; }
-  #nameInput { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 24px; padding: 14px 0; background: transparent; font-family: inherit; }
-  #partnerName { font-size: 18px; font-weight: 600; color: var(--ok); margin-left: 4px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #roomInput {
-    flex: 1; min-width: 0; font-size: 28px; letter-spacing: 6px; text-align: center; padding: 12px;
-    border-radius: 12px; border: 2px solid var(--line);
+  .input-wrap {
+    display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 14px; border-radius: var(--radius);
+    border: 1.5px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--faint);
   }
-  .small-btn {
-    font-size: 15px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line);
-    background: var(--card); cursor: pointer;
-  }
+  .input-wrap:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+  #nameInput { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 18px; background: transparent; font-family: inherit; color: var(--text); }
   #startBtn {
-    font-size: 40px; padding: 14px; border-radius: 16px; border: 0; background: var(--accent);
-    color: #fff; cursor: pointer;
+    height: 56px; border-radius: var(--radius); border: 0; background: var(--primary); color: #fff; font-size: 17px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 1px 2px rgba(37, 99, 235, .3);
   }
-  #startBtn:disabled { opacity: .4; }
-  .hint { font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
-  .warn { color: var(--rec); }
+  #startBtn:disabled { background: #a7bff5; box-shadow: none; }
+  .link-btn { align-self: center; display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 500; padding: 8px 10px; border-radius: 10px; text-decoration: none; }
+  .link-btn svg.i { width: 18px; height: 18px; }
+  .footer-links { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+  .hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.55; }
+  .warn { color: var(--danger); }
 
-  /* Conversation */
+  /* ---------- Conversation ---------- */
   header {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none;
+    padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line);
   }
-  #partnerStatus { display: flex; align-items: center; gap: 6px; }
-  #partnerStatus svg { width: 34px; height: 34px; }
-  .link-line { width: 28px; height: 4px; border-radius: 2px; background: #c4c7cc; }
-  #partnerStatus.on .link-line { background: var(--ok); }
-  #partnerStatus .other { fill: #c4c7cc; transition: fill .3s; }
-  #partnerStatus.on .other { fill: var(--ok); }
-  #partnerStatus:not(.on) .other { animation: blink 1.4s infinite; }
-  #partnerStatus .me { fill: var(--accent); }
-  svg.ic { width: 1em; height: 1em; vertical-align: middle; fill: currentColor; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; background: #c4c7cc; flex: none; }
-  .dot.on { background: var(--ok); }
-  #roomLabel { font-size: 18px; color: var(--muted); font-weight: 600; }
-  #log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-  .msg { max-width: 88%; padding: 14px 16px; border-radius: 18px; line-height: 1.45; }
-  .msg.mine { align-self: flex-end; background: #e8f0fe; font-size: 18px; }
-  .msg.theirs { align-self: flex-start; background: var(--card); font-size: 26px; border: 1px solid var(--line); }
-  .msg .meta { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; gap: 10px; align-items: center; }
-  .msg .replay { font-size: 22px; border: 0; background: none; cursor: pointer; padding: 0; }
-  .msg.err { border-color: var(--rec); }
-  .typing::after { content: " …"; animation: blink 1s infinite; }
-  @keyframes blink { 50% { opacity: .2; } }
+  #partnerStatus { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .avatar {
+    position: relative; width: 42px; height: 42px; border-radius: 50%; background: #e5e7eb; color: #6b7280; flex: none;
+    display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 17px;
+  }
+  .avatar::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: var(--faint); border: 2px solid var(--surface); }
+  #partnerStatus.on .avatar { background: #dcfce7; color: #166534; }
+  #partnerStatus.on .avatar::after { background: var(--ok); }
+  #partnerStatus:not(.on) .avatar::after { animation: blink 1.4s infinite; }
+  .who { min-width: 0; }
+  #partnerName { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; display: block; }
+  #partnerState { font-size: 13px; color: var(--muted); }
+  #partnerStatus.on #partnerState { color: var(--ok); }
+  #roomLabel { font-size: 13px; font-weight: 500; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
 
-  footer { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
-  #interim {
-    min-height: 30px; font-size: 20px; color: var(--muted); text-align: center; margin-bottom: 10px;
-    line-height: 1.4; max-height: 30vh; overflow-y: auto;
+  #log { flex: 1; overflow-y: auto; padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 86%; padding: 12px 14px; border-radius: 18px; line-height: 1.45; }
+  .msg.mine { align-self: flex-end; background: var(--primary-soft); border: 1px solid #dbe6fe; border-bottom-right-radius: 6px; font-size: 17px; }
+  .msg.theirs { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 6px; font-size: 23px; box-shadow: var(--shadow-sm); }
+  .msg .meta { margin-top: 6px; display: flex; gap: 8px; align-items: center; justify-content: flex-end; min-height: 18px; }
+  .msg.theirs .meta { justify-content: flex-start; }
+  .msg .replay {
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--primary);
+    display: inline-flex; align-items: center; justify-content: center; padding: 0;
   }
-  #interim.pending { color: var(--text); background: #fff8e1; border-radius: 12px; padding: 10px 12px; }
-  .pending-row { display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px; }
-  .pending-row #interim { flex: 1; margin-bottom: 0; }
+  .msg .replay svg.i { width: 18px; height: 18px; }
+  .tick-sent { color: var(--faint); display: inline-flex; }
+  .tick-done { color: var(--primary); display: inline-flex; }
+  .tick-err { color: var(--danger); display: inline-flex; }
+  .tick-sent svg.i, .tick-done svg.i { width: 18px; height: 18px; }
+  .msg.err { border-color: #fecaca; background: var(--danger-soft); }
+  .err-detail { font-size: 12px; color: var(--danger); margin-top: 4px; font-family: Inter, sans-serif; }
+  .typing::after { content: "•••"; letter-spacing: 3px; color: var(--faint); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  footer { flex: none; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
+  .pending-row { display: flex; gap: 8px; align-items: stretch; }
+  #interim { flex: 1; min-height: 0; font-size: 18px; color: var(--muted); line-height: 1.45; max-height: 28vh; overflow-y: auto; }
+  #interim.pending { color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 2px; }
   #hearBtn {
-    flex: 0 0 58px; font-size: 28px; border-radius: 12px; border: 2px solid #f0d27a;
-    background: #fff8e1; cursor: pointer; display: none; color: #7a5b00;
+    flex: 0 0 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--primary);
+    display: none; align-items: center; justify-content: center; padding: 0;
   }
-  #hearBtn.show { display: block; }
-  .controls { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 4px; }
+  #hearBtn.show { display: flex; }
+  .controls { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px 2px; }
   .side-btn {
-    width: 64px; height: 64px; font-size: 28px; border-radius: 50%; border: 2px solid var(--line);
-    background: var(--card); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
+    width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: #374151;
+    display: flex; align-items: center; justify-content: center; padding: 0; box-shadow: var(--shadow-sm);
   }
-  .side-btn.send { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .side-btn:disabled { opacity: .3; }
+  .side-btn.send { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .side-btn:disabled { opacity: .35; box-shadow: none; }
   /* Standard mic colours: green = ready, red = recording */
   #talkBtn {
-    width: 92px; height: 92px; flex: none; font-size: 40px; padding: 0; line-height: 1; border-radius: 50%; border: 0;
-    background: #128c7e; color: #fff; cursor: pointer; user-select: none;
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 4px 12px rgba(18, 140, 126, .35);
+    width: 80px; height: 80px; flex: none; padding: 0; border-radius: 50%; border: 0; background: var(--mic); color: #fff;
+    display: flex; align-items: center; justify-content: center; user-select: none;
+    box-shadow: 0 6px 16px rgba(18, 140, 126, .3);
   }
-  #talkBtn.listening { background: var(--rec); animation: halo 1.2s infinite; }
+  #talkBtn svg.i { width: 34px; height: 34px; }
+  #talkBtn.listening { background: var(--rec); animation: halo 1.4s infinite; }
   #talkBtn .waves { display: none; }
-  @keyframes halo {
-    0%, 100% { box-shadow: 0 0 0 6px rgba(217, 48, 37, .22), 0 0 0 12px rgba(217, 48, 37, .08); }
-    50% { box-shadow: 0 0 0 12px rgba(217, 48, 37, .22), 0 0 0 22px rgba(217, 48, 37, .08); }
-  }
-  .side-btn svg.ic, #talkBtn svg.ic { width: 1em; height: 1em; }
-  .msg .meta { font-size: 20px; }
-  .tick-sent { color: var(--muted); }
-  .tick-done { color: var(--accent); }
-  .tick-err { color: var(--rec); font-size: 26px; }
   #talkBtn:disabled { opacity: .45; }
+  @keyframes halo {
+    0%, 100% { box-shadow: 0 0 0 6px rgba(220, 38, 38, .18), 0 0 0 12px rgba(220, 38, 38, .07); }
+    50% { box-shadow: 0 0 0 11px rgba(220, 38, 38, .18), 0 0 0 20px rgba(220, 38, 38, .07); }
+  }
 </style>
 </head>
 <body>
 
 <!-- ============ SETUP ============ -->
 <section id="setup" class="screen active">
-  <h1>हिंदी ⇄ తెలుగు</h1>
-
-  <div>
-    <label>भाषा चुनें / భాషను ఎంచుకోండి</label>
-    <div class="langs" style="margin-top:8px">
-      <button class="lang-btn" data-lang="hi">हिंदी</button>
-      <button class="lang-btn" data-lang="te">తెలుగు</button>
-    </div>
-  </div>
-
-  <div>
-    <label for="nameInput">आपका नाम / మీ పేరు</label>
-    <div class="room-row" style="margin-top:8px">
-      <div class="name-wrap">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></svg>
-        <input id="nameInput" maxlength="24" autocomplete="name" enterkeyhint="go">
+  <div class="setup-card">
+    <div class="brand">
+      <div class="brand-mark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/></svg></div>
+      <div>
+        <h1>Live Translator</h1>
+        <p>हिंदी ⇄ తెలుగు</p>
       </div>
     </div>
-  </div>
 
-  <button id="startBtn" disabled aria-label="Start">▶</button>
+    <div>
+      <span class="field-label">भाषा · భాష</span>
+      <div class="langs">
+        <button class="lang-btn" data-lang="hi">हिंदी<small>HINDI</small></button>
+        <button class="lang-btn" data-lang="te">తెలుగు<small>TELUGU</small></button>
+      </div>
+    </div>
 
-  <div style="display:flex;justify-content:center">
-    <button id="shareBtn" class="small-btn" aria-label="Share app link" style="font-size:24px;min-width:64px">📤</button>
+    <div>
+      <label class="field-label" for="nameInput">नाम · పేరు</label>
+      <div class="input-wrap">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <input id="nameInput" maxlength="24" autocomplete="name" enterkeyhint="go" placeholder="Name">
+      </div>
+    </div>
+
+    <button id="startBtn" disabled aria-label="Start">Start <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
+
+    <div class="footer-links">
+      <button id="shareBtn" class="link-btn" aria-label="Share app link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg> Share link</button>
+      <a class="link-btn" href="/learn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg> Learn Hindi</a>
+    </div>
+    <p class="hint">Your name and language are saved on this phone.<br>Both phones connect automatically.</p>
+    <p id="supportWarn" class="hint warn" hidden>Speech recognition needs <b>Google Chrome</b>.</p>
   </div>
-  <p class="hint">
-    Type your name once — the phone remembers it.<br>
-    Both phones open the same link and connect automatically.
-  </p>
-  <p id="supportWarn" class="hint warn" hidden>
-    This browser can’t do speech recognition. Please open the link in <b>Google Chrome</b>.
-  </p>
 </section>
 
 <!-- ============ CONVERSATION ============ -->
 <section id="chat" class="screen">
   <header>
-    <div id="partnerStatus" aria-label="partner">
-      <svg viewBox="0 0 24 24"><path class="me" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></svg>
-      <span class="link-line"></span>
-      <svg viewBox="0 0 24 24"><path class="other" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></svg>
-      <span id="partnerName"></span>
+    <div id="partnerStatus">
+      <div class="avatar" id="partnerAvatar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
+      <div class="who">
+        <span id="partnerName">—</span>
+        <span id="partnerState"></span>
+      </div>
     </div>
     <div id="roomLabel"></div>
   </header>
@@ -177,12 +193,12 @@
   <footer>
     <div class="pending-row">
       <div id="interim"></div>
-      <button id="hearBtn" aria-label="Listen">🔊</button>
+      <button id="hearBtn" aria-label="Listen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></button>
     </div>
     <div class="controls">
-      <button id="clearBtn" class="side-btn" disabled aria-label="Clear"><svg class="ic" viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></svg></button>
-      <button id="talkBtn" aria-label="Speak"><svg class="ic" viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4.2a7.8 7.8 0 0 0 6.9 7.7V22h1.8v-2.8a7.8 7.8 0 0 0 6.9-7.7z"/></svg><span class="waves"><i></i><i></i><i></i><i></i></span></button>
-      <button id="sendBtn" class="side-btn send" disabled aria-label="Send"><svg class="ic" viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z"/></svg></button>
+      <button id="clearBtn" class="side-btn" disabled aria-label="Clear"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6l-1 14H6L5 6"/><path d="M8 6V4h8v2"/></svg></button>
+      <button id="talkBtn" aria-label="Speak"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg><span class="waves"></span></button>
+      <button id="sendBtn" class="side-btn send" disabled aria-label="Send"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.7 3.3 21 12 3.7 20.7 6.5 12z"/><path d="M6.5 12H12"/></svg></button>
     </div>
   </footer>
 </section>
@@ -205,6 +221,8 @@
       reconnecting: "फिर से जुड़ रहा है…",
       micDenied: "माइक की अनुमति दें (ब्राउज़र सेटिंग्स)",
       room: "कमरा",
+      online: "ऑनलाइन",
+      waiting: "इंतज़ार…",
     },
     te: {
       speechLang: "te-IN",
@@ -220,6 +238,8 @@
       reconnecting: "మళ్ళీ కనెక్ట్ అవుతోంది…",
       micDenied: "మైక్ అనుమతి ఇవ్వండి (బ్రౌజర్ సెట్టింగ్స్)",
       room: "రూమ్",
+      online: "ఆన్‌లైన్",
+      waiting: "వేచి ఉంది…",
     },
   };
   const OTHER = { hi: "te", te: "hi" };
@@ -310,10 +330,12 @@
     setPartner(false);
   }
 
+  let lastPartnerName = "";
   function setPartner(on) {
     const was = partnerOnline;
     partnerOnline = on;
     $("partnerStatus").classList.toggle("on", on);
+    $("partnerState").textContent = on ? t("online") : t("waiting");
     if (on && !was) chime(880, 1320);   // rising "ding-ding": the other person joined
   }
 
@@ -351,10 +373,19 @@
     return el;
   }
 
-  function icon(sym, cls) {
+  const SVG = {
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    checks: '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+    alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+    userx: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/>',
+    speaker: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  };
+  function svgHTML(name) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + SVG[name] + '</svg>'; }
+  function icon(name, cls) {
     const s = document.createElement("span");
     s.className = cls;
-    s.textContent = sym;
+    s.innerHTML = svgHTML(name);
     return s;
   }
 
@@ -390,20 +421,26 @@
         joined = true;
         break;
 
-      case "presence":
-        $("partnerName").textContent = m.partnerOnline ? (m.partnerName || "") : "";
+      case "presence": {
+        const pn = m.partnerOnline ? (m.partnerName || "") : "";
+        if (pn) lastPartnerName = pn;
+        $("partnerName").textContent = pn || lastPartnerName || "—";
+        const av = $("partnerAvatar");
+        if (pn) av.textContent = pn.trim().charAt(0).toUpperCase();
+        else if (!lastPartnerName) av.innerHTML = svgHTML("user");
         setPartner(m.partnerOnline);
         break;
+      }
 
       case "sent": {
         const el = addBubble(m.id, "mine", m.text);
-        setMeta(el, icon("✓", "tick-sent"));
+        setMeta(el, icon("check", "tick-sent"));
         break;
       }
 
       case "delivered": {
         const el = bubbles.get(m.id);
-        if (el) setMeta(el, icon("✓✓", "tick-done"));
+        if (el) setMeta(el, icon("checks", "tick-done"));
         break;
       }
 
@@ -430,8 +467,8 @@
         body.textContent = m.text;
         const btn = document.createElement("button");
         btn.className = "replay";
-        btn.textContent = "🔊";
-        btn.style.fontSize = "30px";
+        btn.setAttribute("aria-label", "Play again");
+        btn.innerHTML = svgHTML("speaker");
         btn.onclick = () => speak(m.text);
         setMeta(el, btn);
         buzz(120);
@@ -448,10 +485,10 @@
           el.classList.add("err");
           el.querySelector(".body").classList.remove("typing");
           // ⚠ for a failed translation; a grey person for "the other person isn't here"
-          setMeta(el, icon(m.code === "no_partner" ? "👤⚠" : "⚠", "tick-err"));
+          setMeta(el, icon(m.code === "no_partner" ? "userx" : "alert", "tick-err"));
           if (m.detail) {
             const d = document.createElement("div");
-            d.style.cssText = "font-size:13px;color:#b3261e;margin-top:4px;font-family:Inter,sans-serif";
+            d.className = "err-detail";
             d.textContent = m.detail;
             el.appendChild(d);
           }

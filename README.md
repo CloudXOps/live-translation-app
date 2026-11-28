@@ -52,6 +52,15 @@ On each Android phone, open the app link in Chrome, tap **⋮ → Install app** 
 
 To get a real `.apk` file, paste the app link into **pwabuilder.com**, choose **Android → Generate**, and download the APK.
 
+## Learn Hindi
+
+Open `/learn` (for example `https://your-app.onrender.com/learn`), or tap **Learn Hindi** on the start screen.
+
+- **Conversation:** chat by voice with a Hindi tutor. It shows a better way to say what you meant, then replies in simple Hindi with English letters. Tap **Show meaning** for the English.
+- **Drills:** you get an English sentence, say it in Hindi, and it is checked and scored. **Hint** and **Show answer** help when you're stuck.
+- Pick a topic at the top. 🔊 plays the Hindi, and the turtle button plays it slowly.
+- Add it to the home screen separately: open `/learn` in Chrome, then **⋮ → Install app**.
+
 ## Tips
 
 - **Use Google Chrome**, on Android especially. Speech recognition is most reliable there.
