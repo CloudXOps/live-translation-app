@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>हिंदी ⇄ తెలుగు</title>
 <meta name="theme-color" content="#1f6feb">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
 <style>
   :root {
     --bg: #f5f6f8; --card: #fff; --text: #1b1f24; --muted: #6b7280;
@@ -25,14 +27,14 @@
   h1 { margin: 0; font-size: 28px; text-align: center; }
   .langs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .lang-btn {
-    font-size: 26px; padding: 26px 8px; border-radius: 16px; border: 3px solid var(--line);
+    font-size: 34px; padding: 30px 8px; border-radius: 16px; border: 3px solid var(--line);
     background: var(--card); cursor: pointer; color: var(--text);
   }
   .lang-btn.selected { border-color: var(--accent); background: #e8f0fe; }
   label { font-size: 15px; color: var(--muted); }
   .room-row { display: flex; gap: 8px; }
   #roomInput {
-    flex: 1; font-size: 28px; letter-spacing: 6px; text-align: center; padding: 12px;
+    flex: 1; min-width: 0; font-size: 28px; letter-spacing: 6px; text-align: center; padding: 12px;
     border-radius: 12px; border: 2px solid var(--line);
   }
   .small-btn {
@@ -40,7 +42,7 @@
     background: var(--card); cursor: pointer;
   }
   #startBtn {
-    font-size: 22px; padding: 18px; border-radius: 16px; border: 0; background: var(--accent);
+    font-size: 40px; padding: 14px; border-radius: 16px; border: 0; background: var(--accent);
     color: #fff; cursor: pointer;
   }
   #startBtn:disabled { opacity: .4; }
@@ -52,10 +54,18 @@
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line);
   }
-  #partnerStatus { font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  #partnerStatus { display: flex; align-items: center; gap: 6px; }
+  #partnerStatus svg { width: 34px; height: 34px; }
+  .link-line { width: 28px; height: 4px; border-radius: 2px; background: #c4c7cc; }
+  #partnerStatus.on .link-line { background: var(--ok); }
+  #partnerStatus .other { fill: #c4c7cc; transition: fill .3s; }
+  #partnerStatus.on .other { fill: var(--ok); }
+  #partnerStatus:not(.on) .other { animation: blink 1.4s infinite; }
+  #partnerStatus .me { fill: var(--accent); }
+  svg.ic { width: 1em; height: 1em; vertical-align: middle; fill: currentColor; }
   .dot { width: 12px; height: 12px; border-radius: 50%; background: #c4c7cc; flex: none; }
   .dot.on { background: var(--ok); }
-  #roomLabel { font-size: 14px; color: var(--muted); }
+  #roomLabel { font-size: 18px; color: var(--muted); font-weight: 600; }
   #log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
   .msg { max-width: 88%; padding: 14px 16px; border-radius: 18px; line-height: 1.45; }
   .msg.mine { align-self: flex-end; background: #e8f0fe; font-size: 18px; }
@@ -67,14 +77,44 @@
   @keyframes blink { 50% { opacity: .2; } }
 
   footer { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
-  #interim { min-height: 26px; font-size: 18px; color: var(--muted); text-align: center; margin-bottom: 10px; }
-  #talkBtn {
-    width: 100%; font-size: 24px; padding: 26px 12px; border-radius: 20px; border: 0;
-    background: var(--accent); color: #fff; cursor: pointer; user-select: none; white-space: pre-line;
+  #interim {
+    min-height: 30px; font-size: 20px; color: var(--muted); text-align: center; margin-bottom: 10px;
+    line-height: 1.4; max-height: 30vh; overflow-y: auto;
   }
-  #talkBtn.listening { background: var(--rec); animation: pulse 1.2s infinite; }
+  #interim.pending { color: var(--text); background: #fff8e1; border-radius: 12px; padding: 10px 12px; }
+  .pending-row { display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px; }
+  .pending-row #interim { flex: 1; margin-bottom: 0; }
+  #hearBtn {
+    flex: 0 0 58px; font-size: 28px; border-radius: 12px; border: 2px solid #f0d27a;
+    background: #fff8e1; cursor: pointer; display: none; color: #7a5b00;
+  }
+  #hearBtn.show { display: block; }
+  .controls { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 4px; }
+  .side-btn {
+    width: 64px; height: 64px; font-size: 28px; border-radius: 50%; border: 2px solid var(--line);
+    background: var(--card); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .side-btn.send { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .side-btn:disabled { opacity: .3; }
+  /* Standard mic colours: green = ready, red = recording */
+  #talkBtn {
+    width: 92px; height: 92px; flex: none; font-size: 40px; padding: 0; line-height: 1; border-radius: 50%; border: 0;
+    background: #128c7e; color: #fff; cursor: pointer; user-select: none;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(18, 140, 126, .35);
+  }
+  #talkBtn.listening { background: var(--rec); animation: halo 1.2s infinite; }
+  #talkBtn .waves { display: none; }
+  @keyframes halo {
+    0%, 100% { box-shadow: 0 0 0 6px rgba(217, 48, 37, .22), 0 0 0 12px rgba(217, 48, 37, .08); }
+    50% { box-shadow: 0 0 0 12px rgba(217, 48, 37, .22), 0 0 0 22px rgba(217, 48, 37, .08); }
+  }
+  .side-btn svg.ic, #talkBtn svg.ic { width: 1em; height: 1em; }
+  .msg .meta { font-size: 20px; }
+  .tick-sent { color: var(--muted); }
+  .tick-done { color: var(--accent); }
+  .tick-err { color: var(--rec); font-size: 26px; }
   #talkBtn:disabled { opacity: .45; }
-  @keyframes pulse { 50% { transform: scale(.98); } }
 </style>
 </head>
 <body>
@@ -95,15 +135,15 @@
     <label>Room / कमरा / రూమ్</label>
     <div class="room-row" style="margin-top:8px">
       <input id="roomInput" inputmode="numeric" maxlength="6" autocomplete="off">
-      <button id="shareBtn" class="small-btn">🔗 Share</button>
+      <button id="shareBtn" class="small-btn" aria-label="Share" style="font-size:26px;min-width:64px">📤</button>
     </div>
   </div>
 
-  <button id="startBtn" disabled>▶︎ शुरू करें / ప్రారంభించండి</button>
+  <button id="startBtn" disabled aria-label="Start">▶</button>
 
   <p class="hint">
     Both phones must use the <b>same room number</b>.<br>
-    Tap “Share” to send the link on WhatsApp.
+    Tap 📤 to send the link on WhatsApp.
   </p>
   <p id="supportWarn" class="hint warn" hidden>
     This browser can’t do speech recognition. Please open the link in <b>Google Chrome</b>.
@@ -113,13 +153,24 @@
 <!-- ============ CONVERSATION ============ -->
 <section id="chat" class="screen">
   <header>
-    <div id="partnerStatus"><span class="dot" id="dot"></span><span id="partnerText"></span></div>
+    <div id="partnerStatus" aria-label="partner">
+      <svg viewBox="0 0 24 24"><path class="me" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></svg>
+      <span class="link-line"></span>
+      <svg viewBox="0 0 24 24"><path class="other" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></svg>
+    </div>
     <div id="roomLabel"></div>
   </header>
   <div id="log"></div>
   <footer>
-    <div id="interim"></div>
-    <button id="talkBtn"></button>
+    <div class="pending-row">
+      <div id="interim"></div>
+      <button id="hearBtn" aria-label="Listen">🔊</button>
+    </div>
+    <div class="controls">
+      <button id="clearBtn" class="side-btn" disabled aria-label="Clear"><svg class="ic" viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></svg></button>
+      <button id="talkBtn" aria-label="Speak"><svg class="ic" viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4.2a7.8 7.8 0 0 0 6.9 7.7V22h1.8v-2.8a7.8 7.8 0 0 0 6.9-7.7z"/></svg><span class="waves"><i></i><i></i><i></i><i></i></span></button>
+      <button id="sendBtn" class="side-btn send" disabled aria-label="Send"><svg class="ic" viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z"/></svg></button>
+    </div>
   </footer>
 </section>
 
@@ -129,8 +180,8 @@
   const UI = {
     hi: {
       speechLang: "hi-IN",
-      talk: "🎤 बातचीत शुरू करने के लिए दबाएँ",
-      listening: "🔴 सुन रहा है… रुकते ही अनुवाद होगा\n(बंद करने के लिए दबाएँ)",
+      talk: "🎤 बोलें",
+      listening: "🔴 सुन रहा है…",
       partnerOn: "दूसरा व्यक्ति जुड़ा है",
       partnerOff: "दूसरे व्यक्ति का इंतज़ार…",
       sent: "✓ भेजा गया",
@@ -144,8 +195,8 @@
     },
     te: {
       speechLang: "te-IN",
-      talk: "🎤 సంభాషణ ప్రారంభించడానికి నొక్కండి",
-      listening: "🔴 వింటోంది… ఆగగానే అనువాదం అవుతుంది\n(ఆపడానికి నొక్కండి)",
+      talk: "🎤 మాట్లాడండి",
+      listening: "🔴 వింటోంది…",
       partnerOn: "అవతలి వ్యక్తి కనెక్ట్ అయ్యారు",
       partnerOff: "అవతలి వ్యక్తి కోసం వేచి ఉంది…",
       sent: "✓ పంపబడింది",
@@ -187,10 +238,15 @@
   if (!SR) $("supportWarn").hidden = false;
 
   document.querySelectorAll(".lang-btn").forEach((b) =>
-    b.addEventListener("click", () => selectLang(b.dataset.lang))
+    b.addEventListener("click", () => selectLang(b.dataset.lang, true))
   );
 
-  function selectLang(lang) {
+  function selectLang(lang, fromTap) {
+    if (fromTap && window.speechSynthesis) {
+      const u = new SpeechSynthesisUtterance(lang === "hi" ? "हिंदी" : "తెలుగు");
+      u.lang = VOICE_LANG[lang];
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    }
     myLang = lang;
     document.querySelectorAll(".lang-btn").forEach((b) =>
       b.classList.toggle("selected", b.dataset.lang === lang)
@@ -230,16 +286,35 @@
     $("setup").classList.remove("active");
     $("chat").classList.add("active");
     document.documentElement.lang = myLang;
-    $("roomLabel").textContent = `${t("room")} ${code}`;
-    $("talkBtn").textContent = t("talk");
+    $("roomLabel").textContent = `# ${code}`;
     setPartner(false);
   }
 
   function setPartner(on) {
+    const was = partnerOnline;
     partnerOnline = on;
-    $("dot").classList.toggle("on", on);
-    $("partnerText").textContent = on ? t("partnerOn") : t("partnerOff");
+    $("partnerStatus").classList.toggle("on", on);
+    if (on && !was) chime(880, 1320);   // rising "ding-ding": the other person joined
   }
+
+  // Short sounds so nobody has to read the screen.
+  let audioCtx = null;
+  function chime(...freqs) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      freqs.forEach((f, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = f; o.type = "sine";
+        const t0 = audioCtx.currentTime + i * 0.16;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(t0); o.stop(t0 + 0.3);
+      });
+    } catch {}
+  }
+  function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
 
   function addBubble(id, cls, text) {
     const el = document.createElement("div");
@@ -254,6 +329,13 @@
     $("log").scrollTop = $("log").scrollHeight;
     if (id) bubbles.set(id, el);
     return el;
+  }
+
+  function icon(sym, cls) {
+    const s = document.createElement("span");
+    s.className = cls;
+    s.textContent = sym;
+    return s;
   }
 
   function setMeta(el, html) {
@@ -278,7 +360,6 @@
     ws.onclose = () => {
       joined = false;
       setPartner(false);
-      $("partnerText").textContent = t("reconnecting");
       setTimeout(() => connect(code), 2000);
     };
   }
@@ -295,13 +376,13 @@
 
       case "sent": {
         const el = addBubble(m.id, "mine", m.text);
-        setMeta(el, t("sent"));
+        setMeta(el, icon("✓", "tick-sent"));
         break;
       }
 
       case "delivered": {
         const el = bubbles.get(m.id);
-        if (el) setMeta(el, t("delivered"));
+        if (el) setMeta(el, icon("✓✓", "tick-done"));
         break;
       }
 
@@ -329,8 +410,10 @@
         const btn = document.createElement("button");
         btn.className = "replay";
         btn.textContent = "🔊";
+        btn.style.fontSize = "30px";
         btn.onclick = () => speak(m.text);
         setMeta(el, btn);
+        buzz(120);
         speak(m.text);
         break;
       }
@@ -338,22 +421,60 @@
       case "error": {
         if (m.code === "room_full") { alert(t("roomFull")); location.href = location.pathname; return; }
         const el = m.id && bubbles.get(m.id);
-        const text = m.code === "no_partner" ? t("noPartner") : t("failed");
+        chime(440, 330);   // falling "dong": something went wrong
+        buzz([80, 60, 80]);
         if (el) {
           el.classList.add("err");
           el.querySelector(".body").classList.remove("typing");
-          setMeta(el, text);
+          // ⚠ for a failed translation; a grey person for "the other person isn't here"
+          setMeta(el, icon(m.code === "no_partner" ? "👤⚠" : "⚠", "tick-err"));
+          if (el.classList.contains("mine")) el.title = m.code === "no_partner" ? t("noPartner") : t("failed");
         }
         break;
       }
     }
   }
 
-  // ---------- Hands-free listening: a pause sends the sentence ----------
-  // Tap once to turn the mic on. Each time the speaker pauses, the browser ends that
-  // utterance; we send it straight away and start listening again. Tap again to turn off.
+  // ---------- Speak, check, then tap Send ----------
+  // Tap 🎤 and speak. What was heard appears above the buttons in the speaker's own script.
+  // Tap 🎤 again to add more, 🗑 to clear it, or ➤ to send it for translation.
   // While this phone is reading a translation aloud, the mic pauses so it doesn't hear it.
   let speakingNow = false;
+  let pendingText = "";
+
+  function showPending(live = "") {
+    const text = (pendingText + " " + live).trim();
+    const box = $("interim");
+    box.textContent = text;
+    box.classList.toggle("pending", !!text);
+    $("hearBtn").classList.toggle("show", !!pendingText.trim() && !listening);
+    $("sendBtn").disabled = !text;
+    $("clearBtn").disabled = !text;
+  }
+
+  $("sendBtn").addEventListener("click", () => {
+    if (listening && recognizer) { sendAfterStop = true; recognizer.stop(); return; }
+    flushPending();
+  });
+
+  // 🔊 next to the heard words: read them back in the speaker's own language before sending.
+  $("hearBtn").addEventListener("click", () => speak(pendingText));
+
+  $("clearBtn").addEventListener("click", () => {
+    if (recognizer) { recognizer._discard = true; recognizer.stop(); }
+    pendingText = "";
+    showPending();
+  });
+
+  let sendAfterStop = false;
+  function flushPending() {
+    const text = pendingText.trim();
+    if (!text) return;
+    sendSpeech(text);
+    chime(660, 990);   // "whoosh" up: sent
+    pendingText = "";
+    showPending();
+  }
 
   $("talkBtn").addEventListener("click", () => {
     if (!SR) { alert("Please open this page in Google Chrome."); return; }
@@ -390,7 +511,7 @@
         if (r.isFinal) finalPart += r[0].transcript + " ";
         else interimPart += r[0].transcript;
       }
-      $("interim").textContent = (finalPart + interimPart).trim();
+      showPending(finalPart + interimPart);
     };
 
     rec.onerror = (e) => {
@@ -404,9 +525,12 @@
     rec.onend = () => {
       recognizer = null;
       const text = (finalPart || interimPart).trim();
-      $("interim").textContent = "";
-      if (!rec._aborted && text) sendSpeech(text);   // pause detected → translate now
-      if (listening && !speakingNow) setTimeout(beginRecognition, 50);
+      if (text && !rec._discard) pendingText = (pendingText + " " + text).trim(); // keep it; don't send yet
+      showPending();
+      // Stop after each stretch of speech, so Android doesn't keep beeping by restarting the mic.
+      // (If the mic was only paused for an incoming translation, it resumes after the voice ends.)
+      if (!rec._aborted) setListening(false);
+      if (sendAfterStop) { sendAfterStop = false; flushPending(); }
     };
 
     try {
@@ -414,7 +538,7 @@
       recognizer = rec;
     } catch (err) {
       console.error(err);
-      setTimeout(beginRecognition, 300);
+      setListening(false);
     }
   }
 
@@ -435,7 +559,8 @@
   function setListening(on) {
     listening = on;
     $("talkBtn").classList.toggle("listening", on);
-    $("talkBtn").textContent = on ? t("listening") : t("talk");
+    if (on) buzz(40);
+    $("hearBtn").classList.toggle("show", !on && !!pendingText.trim());
   }
 
   function sendSpeech(text) {
@@ -485,6 +610,7 @@
     speechSynthesis.speak(u);
   }
 })();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>
 </body>
 </html>
