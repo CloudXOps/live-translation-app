@@ -91,10 +91,26 @@ const LEARN = {
       "word order, aap/tum/tu politeness mismatches, missing words, English words that have a common Hindi word, and unnatural phrasing",
     ignore: "speech-recognition spelling slips, missing punctuation, or chandrabindu/anusvara spelling differences",
     hintEx: "paani = water, chahiye = need",
+    replyLen: "1–2 short sentences, common words",
+    drillLen: "4–9 words",
+  },
+  kn: {
+    name: "Kannada",
+    level: "an English speaker who already knows some Kannada (about A2: understands everyday speech, can say basic phrases)",
+    script: "Kannada script",
+    roman: "roman = simple English-letter transliteration as people type Kannada in chats (e.g. \"neevu hegiddira\"), no diacritics",
+    checks: "verb endings for person, number, gender and tense (bandenu/bandanu/bandaLu, hogtini/hogtidini), case suffixes " +
+      "(-ge, -alli, -inda, -annu, -a), neevu/neenu politeness, word order (verb at the end), missing words, " +
+      "English words that have a common Kannada word, and unnatural phrasing (prefer natural spoken Kannada as in Bengaluru)",
+    ignore: "speech-recognition spelling slips, missing punctuation, or spoken vs written spelling differences (e.g. ide/aite)",
+    hintEx: "neeru = water, beku = need",
+    replyLen: "1–2 short sentences, common words",
+    drillLen: "4–9 words",
   },
   fr: {
     name: "French",
-    level: "an English speaker who is a beginner to lower-intermediate in French (about A1–A2)",
+    level: "an English speaker who is a COMPLETE BEGINNER in French: knows no French yet. They may answer in English, or mix English and French",
+    beginner: true,
     script: "standard French spelling with correct accents",
     roman: "roman = an easy pronunciation guide for English speakers, syllables separated by hyphens and the stressed syllable in CAPITALS " +
       "(e.g. \"bohn-ZHOOR, kuh-MAHN sah VAH?\"); no IPA",
@@ -103,6 +119,8 @@ const LEARN = {
       "negation (ne … pas), question forms, word order, English words that have a common French word, and unnatural phrasing",
     ignore: "speech-recognition slips, missing punctuation, capital letters, or a missing accent that the recognizer dropped",
     hintEx: "gare = station, où = where",
+    replyLen: "ONE very short sentence (3–6 words) with only the most basic words (bonjour, je suis, j'aime, oui, non, merci…)",
+    drillLen: "2–5 words, the most basic everyday phrases (greetings, I am…, I like…, numbers, please/thank you, where is…)",
   },
 };
 const learnLang = (code) => LEARN[code] || LEARN.hi;
@@ -136,9 +154,10 @@ const SCHEMAS = {
         required: ["status", "summary", "corrected", "fixes"],
       },
       reply: HI_ITEM,
+      suggest: { ...HI_ITEM, description: "A short example answer the learner could say next, in the language being learned." },
       words: { type: "array", items: HI_ITEM, maxItems: 2 },
     },
-    required: ["feedback", "reply", "words"],
+    required: ["feedback", "reply", "suggest", "words"],
   },
   drillNext: {
     type: "object",
@@ -226,9 +245,14 @@ app.post("/api/tutor", apiHandler(async (body) => {
     `   - corrected: the full natural sentence they meant, with English meaning.\n` +
     `   - summary: one short encouraging English sentence (e.g. "Great sentence!" or "Nearly — just one verb ending to fix.").\n` +
     `   On the very first turn (no learner message yet) use status "perfect", empty fixes, and empty strings.\n` +
-    `2. reply: answer naturally in simple everyday ${L.name}: 1–2 short sentences, common words, then one easy question to keep them talking. ` +
+    (L.beginner
+      ? `   - If they answered in English (or partly in English), that is fine: status "minor", summary like "Here's how to say that in ${L.name}", ` +
+        `put the ${L.name} version in corrected, and in fixes show English words → ${L.name} words.\n`
+      : "") +
+    `2. reply: answer naturally in simple everyday ${L.name}: ${L.replyLen}, then one easy question to keep them talking. ` +
     `If they made a mistake, you may naturally reuse the correct form in your reply.\n` +
-    `3. words: 0 to 2 useful words from your reply, each {hi, roman, en}.\n` +
+    `3. suggest: one short, natural example answer to your question that the learner could say next (at their level).\n` +
+    `4. words: 0 to 2 useful words from your reply, each {hi, roman, en}.\n` +
     `In every field named "hi", write ${L.name} in ${L.script}.\n` +
     L.roman + ".";
 
@@ -255,8 +279,8 @@ app.post("/api/drill/next", apiHandler(async (body) => {
   const previous = (Array.isArray(body.previous) ? body.previous : []).slice(-15).map((p) => clip(p, 120));
   const system =
     `You create speaking drills for ${L.level}. Topic: ${topic}.\n` +
-    `Give ONE everyday English sentence (4–9 words) that is useful in real life, and its most natural spoken ${L.name}.\n` +
-    `Vary grammar (questions, past tense, polite requests, negatives). Do not repeat or closely copy these: ${JSON.stringify(previous)}.\n` +
+    `Give ONE everyday English sentence (${L.drillLen}) that is useful in real life, and its most natural spoken ${L.name}.\n` +
+    `${L.beginner ? "Keep it very simple and build up slowly; present tense only." : "Vary grammar (questions, past tense, polite requests, negatives)."} Do not repeat or closely copy these: ${JSON.stringify(previous)}.\n` +
     `Fields: en, hi (the ${L.name} sentence in ${L.script}), roman, hint (1–3 key ${L.name} words with meanings, e.g. ${L.hintEx}).\n` +
     L.roman + ".";
   return askJSON(system, [{ role: "user", content: "Next sentence, please." }], 500, "drillNext");

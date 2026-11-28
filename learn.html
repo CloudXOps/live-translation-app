@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest-learn.json">
 <link rel="icon" href="/icon-192.png">
 <style>
@@ -18,7 +18,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; margin: 0; }
   body {
-    font-family: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased;
+    font-family: "Inter", "Noto Sans Devanagari", "Noto Sans Kannada", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased;
     background: var(--bg); color: var(--text); display: flex; flex-direction: column;
   }
   button, select { font-family: inherit; cursor: pointer; color: inherit; }
@@ -31,7 +31,7 @@
   h1 span { font-weight: 400; color: var(--muted); }
   .lang-select {
     appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--ink);
-    padding: 0 22px 0 0; letter-spacing: -.02em;
+    padding: 0 22px 0 0; letter-spacing: -.02em; field-sizing: content;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2318181b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right center; background-size: 16px;
   }
@@ -84,6 +84,8 @@
     font-size: 16px; font-weight: 500; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line);
   }
   .text-btn svg.i { display: none; }
+  .suggest { margin-top: 18px; }
+  .suggest .hi { font-size: 22px; }
   .words { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
   .word { font-size: 16px; color: var(--muted); }
   .typing { color: var(--faint); font-size: 22px; letter-spacing: 4px; }
@@ -149,7 +151,7 @@
 
 <header>
   <div class="top">
-    <h1><select class="lang-select" id="langSelect" aria-label="Language"><option value="hi">Hindi</option><option value="fr">French</option></select> <span>practice</span></h1>
+    <h1><select class="lang-select" id="langSelect" aria-label="Language"><option value="hi">Hindi</option><option value="kn">Kannada</option><option value="fr">French</option></select> <span>practice</span></h1>
     <div class="top-actions">
       <button class="toggle" id="enToggle" aria-pressed="true"><span class="sw"></span>EN</button>
       <a class="back" href="/" aria-label="Translator"><svg class="i" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/></svg></a>
@@ -207,7 +209,8 @@
 
   const LANGS = {
     hi: { name: "Hindi", sr: "hi-IN", tts: "hi-IN", voice: /^hi/i },
-    fr: { name: "French", sr: "fr-FR", tts: "fr-FR", voice: /^fr/i },
+    kn: { name: "Kannada", sr: "kn-IN", tts: "kn-IN", voice: /^kn/i },
+    fr: { name: "French", sr: "fr-FR", tts: "fr-FR", voice: /^fr/i, beginner: true },
   };
   let lang = "hi";
   try {
@@ -352,6 +355,12 @@
       const reply = data.reply || {};
       const b = el("div", "bubble tutor");
       b.appendChild(hindiBlock(reply));
+      if (data.suggest && data.suggest.hi) {
+        const sg = el("div", "suggest");
+        sg.appendChild(el("div", "label", "Try saying"));
+        sg.appendChild(hindiBlock(data.suggest, { hideEn: false }));
+        b.appendChild(sg);
+      }
       if (Array.isArray(data.words) && data.words.length) {
         const w = el("div", "words");
         for (const x of data.words.slice(0, 3)) w.appendChild(el("span", "word", `${x.hi} · ${x.roman} = ${x.en}`));
@@ -578,7 +587,7 @@
     $("langSelect").value = lang;
     document.documentElement.lang = lang;
     $("said").setAttribute("lang", lang);
-    $("said").placeholder = `Speak or type ${L().name}`;
+    $("said").placeholder = L().beginner ? `Speak French, or type (English OK)` : `Speak or type ${L().name}`;
     $("drillLabel").textContent = `Say this in ${L().name}`;
     document.title = `${L().name} practice`;
   }
