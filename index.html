@@ -33,6 +33,13 @@
   .lang-btn.selected { border-color: var(--accent); background: #e8f0fe; }
   label { font-size: 15px; color: var(--muted); }
   .room-row { display: flex; gap: 8px; }
+  .name-wrap {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    border-radius: 12px; border: 2px solid var(--line); background: var(--card);
+  }
+  .name-wrap svg { width: 30px; height: 30px; fill: var(--accent); flex: none; }
+  #nameInput { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 24px; padding: 14px 0; background: transparent; font-family: inherit; }
+  #partnerName { font-size: 18px; font-weight: 600; color: var(--ok); margin-left: 4px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #roomInput {
     flex: 1; min-width: 0; font-size: 28px; letter-spacing: 6px; text-align: center; padding: 12px;
     border-radius: 12px; border: 2px solid var(--line);
@@ -132,18 +139,23 @@
   </div>
 
   <div>
-    <label>Room / कमरा / రూమ్</label>
+    <label for="nameInput">आपका नाम / మీ పేరు</label>
     <div class="room-row" style="margin-top:8px">
-      <input id="roomInput" inputmode="numeric" maxlength="6" autocomplete="off">
-      <button id="shareBtn" class="small-btn" aria-label="Share" style="font-size:26px;min-width:64px">📤</button>
+      <div class="name-wrap">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></svg>
+        <input id="nameInput" maxlength="24" autocomplete="name" enterkeyhint="go">
+      </div>
     </div>
   </div>
 
   <button id="startBtn" disabled aria-label="Start">▶</button>
 
+  <div style="display:flex;justify-content:center">
+    <button id="shareBtn" class="small-btn" aria-label="Share app link" style="font-size:24px;min-width:64px">📤</button>
+  </div>
   <p class="hint">
-    Both phones must use the <b>same room number</b>.<br>
-    Tap 📤 to send the link on WhatsApp.
+    Type your name once — the phone remembers it.<br>
+    Both phones open the same link and connect automatically.
   </p>
   <p id="supportWarn" class="hint warn" hidden>
     This browser can’t do speech recognition. Please open the link in <b>Google Chrome</b>.
@@ -157,6 +169,7 @@
       <svg viewBox="0 0 24 24"><path class="me" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></svg>
       <span class="link-line"></span>
       <svg viewBox="0 0 24 24"><path class="other" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></svg>
+      <span id="partnerName"></span>
     </div>
     <div id="roomLabel"></div>
   </header>
@@ -188,7 +201,7 @@
       delivered: "✓✓ पहुँच गया",
       failed: "⚠ अनुवाद नहीं हुआ, फिर से बोलें",
       noPartner: "⚠ दूसरा व्यक्ति अभी जुड़ा नहीं है",
-      roomFull: "यह कमरा भरा हुआ है। दूसरा नंबर चुनें।",
+      roomFull: "दो लोग पहले से जुड़े हुए हैं।",
       reconnecting: "फिर से जुड़ रहा है…",
       micDenied: "माइक की अनुमति दें (ब्राउज़र सेटिंग्स)",
       room: "कमरा",
@@ -203,7 +216,7 @@
       delivered: "✓✓ చేరింది",
       failed: "⚠ అనువాదం కాలేదు, మళ్ళీ మాట్లాడండి",
       noPartner: "⚠ అవతలి వ్యక్తి ఇంకా కనెక్ట్ కాలేదు",
-      roomFull: "ఈ రూమ్ నిండిపోయింది. వేరే నంబర్ ఎంచుకోండి.",
+      roomFull: "ఇద్దరు ఇప్పటికే కనెక్ట్ అయ్యారు.",
       reconnecting: "మళ్ళీ కనెక్ట్ అవుతోంది…",
       micDenied: "మైక్ అనుమతి ఇవ్వండి (బ్రౌజర్ సెట్టింగ్స్)",
       room: "రూమ్",
@@ -225,15 +238,23 @@
   const bubbles = new Map(); // id -> element
 
   // ---------- Setup screen ----------
+  // Everyone who opens the link joins the same conversation ("main"), unless the link
+  // carries its own ?room=… — so nobody has to type a room number.
   const params = new URLSearchParams(location.search);
-  const room = (params.get("room") || "").replace(/\D/g, "").slice(0, 6) ||
-               String(Math.floor(1000 + Math.random() * 9000));
-  $("roomInput").value = room;
+  const room = (params.get("room") || "").replace(/[^0-9A-Za-z]/g, "").slice(0, 12) || "main";
 
   try {
+    const savedName = localStorage.getItem("myName");
+    if (savedName) $("nameInput").value = savedName;
     const saved = localStorage.getItem("myLang");
     if (saved && UI[saved]) selectLang(saved);
   } catch {}
+
+  function updateStart() {
+    $("startBtn").disabled = !(myLang && $("nameInput").value.trim());
+  }
+  $("nameInput").addEventListener("input", updateStart);
+  $("nameInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("startBtn").disabled) $("startBtn").click(); });
 
   if (!SR) $("supportWarn").hidden = false;
 
@@ -251,12 +272,11 @@
     document.querySelectorAll(".lang-btn").forEach((b) =>
       b.classList.toggle("selected", b.dataset.lang === lang)
     );
-    $("startBtn").disabled = false;
+    updateStart();
   }
 
   function roomLink() {
-    const code = $("roomInput").value.replace(/\D/g, "");
-    return `${location.origin}${location.pathname}?room=${code}`;
+    return `${location.origin}${location.pathname}${room === "main" ? "" : "?room=" + room}`;
   }
 
   $("shareBtn").addEventListener("click", async () => {
@@ -268,15 +288,15 @@
     }
   });
 
+  let myName = "";
   $("startBtn").addEventListener("click", () => {
-    const code = $("roomInput").value.replace(/\D/g, "");
-    if (!myLang || !code) return;
-    try { localStorage.setItem("myLang", myLang); } catch {}
-    history.replaceState(null, "", `?room=${code}`);
+    myName = $("nameInput").value.trim().slice(0, 24);
+    if (!myLang || !myName) return;
+    try { localStorage.setItem("myLang", myLang); localStorage.setItem("myName", myName); } catch {}
     unlockSpeech();
     loadVoices();
-    showChat(code);
-    connect(code);
+    showChat(room);
+    connect(room);
   });
 
   // ---------- Conversation screen ----------
@@ -286,7 +306,7 @@
     $("setup").classList.remove("active");
     $("chat").classList.add("active");
     document.documentElement.lang = myLang;
-    $("roomLabel").textContent = `# ${code}`;
+    $("roomLabel").textContent = myName;
     setPartner(false);
   }
 
@@ -349,7 +369,7 @@
     const proto = location.protocol === "https:" ? "wss" : "ws";
     ws = new WebSocket(`${proto}://${location.host}`);
 
-    ws.onopen = () => ws.send(JSON.stringify({ type: "join", room: code, lang: myLang }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: "join", room: code, lang: myLang, name: myName }));
 
     ws.onmessage = (e) => {
       let m;
@@ -371,6 +391,7 @@
         break;
 
       case "presence":
+        $("partnerName").textContent = m.partnerOnline ? (m.partnerName || "") : "";
         setPartner(m.partnerOnline);
         break;
 
@@ -428,6 +449,12 @@
           el.querySelector(".body").classList.remove("typing");
           // ⚠ for a failed translation; a grey person for "the other person isn't here"
           setMeta(el, icon(m.code === "no_partner" ? "👤⚠" : "⚠", "tick-err"));
+          if (m.detail) {
+            const d = document.createElement("div");
+            d.style.cssText = "font-size:13px;color:#b3261e;margin-top:4px;font-family:Inter,sans-serif";
+            d.textContent = m.detail;
+            el.appendChild(d);
+          }
           if (el.classList.contains("mine")) el.title = m.code === "no_partner" ? t("noPartner") : t("failed");
         }
         break;
@@ -453,7 +480,7 @@
   }
 
   $("sendBtn").addEventListener("click", () => {
-    if (listening && recognizer) { sendAfterStop = true; recognizer.stop(); return; }
+    if (listening && recognizer) { sendAfterStop = true; setListening(false); recognizer.stop(); return; }
     flushPending();
   });
 
@@ -481,7 +508,14 @@
     listening ? stopListening() : startListening();
   });
 
+  // The mic stays on for at least MIN_LISTEN_MS, even through pauses: if the phone stops
+  // listening early, we quietly start it again. Tap 🎤 again (or ➤) to stop sooner.
+  const MIN_LISTEN_MS = 10000;
+  const MAX_LISTEN_MS = 60000;
+  let listenStartedAt = 0;
+
   function startListening() {
+    listenStartedAt = Date.now();
     setListening(true);
     beginRecognition();
   }
@@ -497,7 +531,7 @@
     const rec = new SR();
     rec.lang = UI[myLang].speechLang;
     rec.interimResults = true;   // show words live while speaking
-    rec.continuous = false;      // the browser ends the utterance when the speaker pauses
+    rec.continuous = true;       // keep listening through short pauses
     rec.maxAlternatives = 1;
     rec._aborted = false;
 
@@ -505,13 +539,24 @@
     let interimPart = "";
 
     rec.onresult = (e) => {
-      interimPart = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalPart += r[0].transcript + " ";
-        else interimPart += r[0].transcript;
+      // Rebuild from all results each time. Android Chrome sometimes repeats earlier words
+      // in later results ("hello", "hello world"), so keep only the longer version.
+      const finals = [];
+      let interim = "";
+      for (let i = 0; i < e.results.length; i++) {
+        const tr = e.results[i][0].transcript.trim();
+        if (!tr) continue;
+        if (e.results[i].isFinal) {
+          const last = finals[finals.length - 1];
+          if (last && tr.startsWith(last)) finals[finals.length - 1] = tr;
+          else if (!(last && last.startsWith(tr))) finals.push(tr);
+        } else {
+          interim = tr;
+        }
       }
-      showPending(finalPart + interimPart);
+      finalPart = finals.join(" ");
+      interimPart = interim && finalPart && interim.startsWith(finalPart) ? interim.slice(finalPart.length).trim() : interim;
+      showPending((finalPart + " " + interimPart).trim());
     };
 
     rec.onerror = (e) => {
@@ -524,13 +569,19 @@
 
     rec.onend = () => {
       recognizer = null;
-      const text = (finalPart || interimPart).trim();
+      const text = (finalPart + " " + interimPart).trim();
       if (text && !rec._discard) pendingText = (pendingText + " " + text).trim(); // keep it; don't send yet
       showPending();
-      // Stop after each stretch of speech, so Android doesn't keep beeping by restarting the mic.
-      // (If the mic was only paused for an incoming translation, it resumes after the voice ends.)
-      if (!rec._aborted) setListening(false);
-      if (sendAfterStop) { sendAfterStop = false; flushPending(); }
+      if (sendAfterStop) { sendAfterStop = false; flushPending(); return; }
+      if (rec._aborted) return; // paused for an incoming translation; resumes after the voice ends
+      const elapsed = Date.now() - listenStartedAt;
+      if (listening && elapsed < MIN_LISTEN_MS) {
+        setTimeout(beginRecognition, 50);          // phone stopped early: keep listening
+      } else if (listening && elapsed < MAX_LISTEN_MS && finalPart) {
+        setTimeout(beginRecognition, 50);          // still talking after 10 s: keep going
+      } else {
+        setListening(false);
+      }
     };
 
     try {

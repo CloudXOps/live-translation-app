@@ -71,7 +71,8 @@ function broadcastPresence(roomCode) {
   const room = rooms.get(roomCode);
   if (!room) return;
   for (const c of room.clients) {
-    send(c, { type: "presence", partnerOnline: room.clients.size > 1 });
+    const partner = [...room.clients].find((o) => o !== c);
+    send(c, { type: "presence", partnerOnline: !!partner, partnerName: partner?.name || "" });
   }
 }
 
@@ -98,6 +99,20 @@ function buildUserContent(history, text) {
   }
   content += `Translate this message:\n${text}`;
   return content;
+}
+
+// A short, plain reason for the person setting the app up (shown small under the ⚠).
+function explainError(err) {
+  const status = err?.status;
+  const msg = String(err?.error?.error?.message || err?.message || err || "").slice(0, 160);
+  if (!process.env.ANTHROPIC_API_KEY) return "API key missing: add ANTHROPIC_API_KEY on Render.";
+  if (status === 401) return "API key not accepted (401). Check ANTHROPIC_API_KEY on Render.";
+  if (status === 403) return "API key not allowed (403): " + msg;
+  if (status === 404) return "Model not found (404): " + msg;
+  if (status === 429) return "Rate limit (429). Wait a moment and try again.";
+  if (status === 400 && /credit/i.test(msg)) return "No API credits left: add credits at platform.claude.com → Billing.";
+  if (status === 529 || status === 503) return "Claude is busy. Try again.";
+  return (status ? status + ": " : "") + msg;
 }
 
 async function handleSpeech(ws, rawText) {
@@ -147,8 +162,9 @@ async function handleSpeech(ws, rawText) {
     if (room.history.length > HISTORY_TURNS * 2) room.history.splice(0, room.history.length - HISTORY_TURNS);
   } catch (err) {
     console.error("Translation failed:", err?.status || "", err?.message || err);
-    for (const l of listeners) send(l, { type: "error", id, code: "translate_failed" });
-    send(ws, { type: "error", id, code: "translate_failed" });
+    const detail = explainError(err);
+    for (const l of listeners) send(l, { type: "error", id, code: "translate_failed", detail });
+    send(ws, { type: "error", id, code: "translate_failed", detail });
   }
 }
 
@@ -167,10 +183,22 @@ wss.on("connection", (ws) => {
     if (msg.type === "join") {
       const code = String(msg.room || "").replace(/[^0-9A-Za-z]/g, "").slice(0, 12);
       const lang = LANGS[msg.lang] ? msg.lang : null;
+      const name = String(msg.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 24);
       if (!code || !lang) return send(ws, { type: "error", code: "bad_join" });
 
       if (!rooms.has(code)) rooms.set(code, { clients: new Set(), history: [] });
       const room = rooms.get(code);
+
+      // Same person reopening the app (or a dropped connection): replace the old connection.
+      if (name) {
+        for (const c of room.clients) {
+          if (c !== ws && c.name && c.name.toLowerCase() === name.toLowerCase()) {
+            room.clients.delete(c);
+            c.room = null;
+            c.terminate();
+          }
+        }
+      }
 
       if (room.clients.size >= 2 && !room.clients.has(ws)) {
         return send(ws, { type: "error", code: "room_full" });
@@ -178,6 +206,7 @@ wss.on("connection", (ws) => {
 
       ws.room = code;
       ws.lang = lang;
+      ws.name = name;
       room.clients.add(ws);
       send(ws, { type: "joined", room: code });
       broadcastPresence(code);

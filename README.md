@@ -39,12 +39,18 @@ Free hosts may go to sleep when unused, so the first load can take about 30 seco
 
 ## Using it
 
-1. Person 1 opens the link, taps **हिंदी**, and then taps **🔗 Share** to send the room link on WhatsApp.
-2. Person 2 opens the shared link and taps **తెలుగు**.
-3. Both tap **Start**. When the green dot shows, the other person is connected.
-4. Tap the big button once to turn on the mic. Then just talk: **each time you pause, that sentence is translated automatically**. The other phone shows the translation and reads it aloud. Tap 🔊 to hear it again, and tap the big button to turn the mic off.
+1. Each person opens the app link, picks their language and types their name once. The phone remembers both.
+2. Tap ▶. The two phones connect automatically, with no room number needed. When the other person is connected, their icon turns green and shows their name.
+3. The mic listens for at least 10 seconds, so short pauses don't cut you off.
+4. Tap **🎤** and speak. Your words appear on screen in your own language. Check them, then tap **➤** to send. If something was heard wrong, tap **🗑** and speak again, or tap **🎤** again to add more. The other phone shows the translation and reads it aloud. Tap 🔊 to hear it again.
 
 While a phone is reading a translation aloud, its mic pauses, so it doesn't pick up its own speaker.
+
+## Install it like an app (no APK needed)
+
+On each Android phone, open the app link in Chrome, tap **⋮ → Install app** (or **Add to Home screen**), and confirm. The app gets its own home-screen icon and opens full screen like any other app.
+
+To get a real `.apk` file, paste the app link into **pwabuilder.com**, choose **Android → Generate**, and download the APK.
 
 ## Tips
 
@@ -57,4 +63,5 @@ While a phone is reading a translation aloud, its mic pauses, so it doesn't pick
 ## Files
 
 - `server.js` — receives the text, asks Claude for the translation, and streams it to the other phone
-- `public/index.html` — the phone app (language choice, talk button, messages, voice)
+- `index.html` — the phone app (language choice, talk button, messages, voice)
+- `manifest.json`, `sw.js`, `icon-*.png` — let phones install it as an app
