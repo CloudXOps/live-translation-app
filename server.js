@@ -9,6 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import path from "path";
 import { fileURLToPath } from "url";
 import crypto from "crypto";
+import fs from "fs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -30,7 +31,24 @@ const MAX_TEXT = 1000;     // characters per utterance
 const HISTORY_TURNS = 6;   // recent turns sent as context
 
 const app = express();
-app.use(express.static(path.join(__dirname, "public")));
+// Serve only the app's own files (everything sits in one folder for easy upload).
+// Works whether the files were uploaded flat or inside a "public" folder.
+const PUBLIC_FILES = ["index.html", "manifest.json", "sw.js", "icon-192.png", "icon-512.png"];
+function findFile(name) {
+  for (const dir of [__dirname, path.join(__dirname, "public")]) {
+    const p = path.join(dir, name);
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+app.get(["/", "/index.html"], (_req, res) => {
+  const p = findFile("index.html");
+  p ? res.sendFile(p) : res.status(500).send("index.html is missing — upload it to the same place as server.js.");
+});
+app.get("/:file", (req, res, next) => {
+  const p = PUBLIC_FILES.includes(req.params.file) && findFile(req.params.file);
+  p ? res.sendFile(p) : next();
+});
 app.get("/health", (_req, res) => res.send("ok"));
 
 const server = createServer(app);
