@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Learn Hindi</title>
+<title>Language practice</title>
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,6 +29,13 @@
   .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
   h1 span { font-weight: 400; color: var(--muted); }
+  .lang-select {
+    appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--ink);
+    padding: 0 22px 0 0; letter-spacing: -.02em;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2318181b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right center; background-size: 16px;
+  }
+  .lang-select:focus { outline: none; }
   .top-actions { display: flex; align-items: center; gap: 4px; }
   .back, .toggle {
     height: 40px; padding: 0 10px; border: 0; background: none; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px;
@@ -142,7 +149,7 @@
 
 <header>
   <div class="top">
-    <h1>Hindi <span>practice</span></h1>
+    <h1><select class="lang-select" id="langSelect" aria-label="Language"><option value="hi">Hindi</option><option value="fr">French</option></select> <span>practice</span></h1>
     <div class="top-actions">
       <button class="toggle" id="enToggle" aria-pressed="true"><span class="sw"></span>EN</button>
       <a class="back" href="/" aria-label="Translator"><svg class="i" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/></svg></a>
@@ -163,7 +170,7 @@
   <section id="drillView" class="view">
     <div class="score" id="score"></div>
     <div class="card">
-      <div class="label">Say this in Hindi</div>
+      <div class="label" id="drillLabel">Say this in Hindi</div>
       <div class="prompt-en" id="drillEn">…</div>
       <div class="hint" id="drillHint"></div>
       <div class="row">
@@ -197,6 +204,18 @@
   const $ = (id) => document.getElementById(id);
   const TOPICS = ["Everyday chat", "Introduce yourself", "Food & cooking", "Shopping", "Directions & travel", "Family", "Work", "Health"];
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  const LANGS = {
+    hi: { name: "Hindi", sr: "hi-IN", tts: "hi-IN", voice: /^hi/i },
+    fr: { name: "French", sr: "fr-FR", tts: "fr-FR", voice: /^fr/i },
+  };
+  let lang = "hi";
+  try {
+    const q = new URLSearchParams(location.search).get("lang");
+    const saved = localStorage.getItem("learnLang");
+    lang = LANGS[q] ? q : LANGS[saved] ? saved : "hi";
+  } catch {}
+  const L = () => LANGS[lang];
 
   let mode = "talk";
   let showEnglish = true;
@@ -274,8 +293,9 @@
     if (!window.speechSynthesis || !text) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "hi-IN"; u.rate = rate;
-    const v = voices.find((x) => /^hi[-_]IN/i.test(x.lang)) || voices.find((x) => /^hi/i.test(x.lang));
+    u.lang = L().tts; u.rate = rate;
+    const exact = voices.find((x) => x.lang.replace("_", "-").toLowerCase() === L().tts.toLowerCase());
+    const v = exact || voices.find((x) => L().voice.test(x.lang));
     if (v) u.voice = v;
     speechSynthesis.speak(u);
   }
@@ -311,7 +331,7 @@
   async function startTalk() {
     talkHistory = [];
     $("talkView").innerHTML = "";
-    $("talkView").appendChild(el("div", "center-msg", `${topic} · reply in Hindi, mistakes welcome`));
+    $("talkView").appendChild(el("div", "center-msg", `${topic} · reply in ${L().name}, mistakes welcome`));
     await tutorTurn("");
   }
 
@@ -325,7 +345,7 @@
     const typing = el("div", "bubble tutor typing", "• • •");
     $("talkView").appendChild(typing); scrollDown();
     try {
-      const data = await api("/api/tutor", { topic, history: talkHistory, text });
+      const data = await api("/api/tutor", { lang, topic, history: talkHistory, text });
       typing.remove();
       if (text) talkHistory.push({ role: "user", text });
       if (text && data.feedback) $("talkView").appendChild(feedbackCard(data.feedback, text));
@@ -402,7 +422,7 @@
     $("drillResult").className = "result"; $("drillResult").innerHTML = "";
     $("nextBtn").style.display = "none";
     try {
-      drill = await api("/api/drill/next", { topic, previous });
+      drill = await api("/api/drill/next", { lang, topic, previous });
       previous.push(drill.en);
       $("drillEn").textContent = drill.en;
       $("drillHint").textContent = drill.hint || "";
@@ -425,7 +445,7 @@
     const r = $("drillResult"); r.className = "result show"; r.innerHTML = "";
     r.appendChild(el("div", "typing", "Checking…"));
     try {
-      const data = await api("/api/drill/check", { en: drill.en, hi: drill.hi, said });
+      const data = await api("/api/drill/check", { lang, en: drill.en, hi: drill.hi, said });
       const v = ["correct", "close", "wrong"].includes(data.verdict) ? data.verdict : "close";
       stats.done++; if (v === "correct") stats.correct++;
       r.className = "result show " + v; r.innerHTML = "";
@@ -496,7 +516,7 @@
     listening = on;
     $("micBtn").classList.toggle("listening", on);
     $("micBtn").setAttribute("aria-label", on ? "Stop listening" : "Speak");
-    $("micHint").textContent = on ? "Listening… speak Hindi, then tap the mic to stop" : "";
+    $("micHint").textContent = on ? `Listening… speak ${L().name}, then tap the mic to stop` : "";
   }
   function startListening() {
     if (window.speechSynthesis) speechSynthesis.cancel();
@@ -512,7 +532,7 @@
   function beginRec() {
     if (!listening || rec) return;
     const r = new SR();
-    r.lang = "hi-IN"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    r.lang = L().sr; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
     let heard = "";
     r.onresult = (e) => {
       if (r._discard) return;
@@ -554,7 +574,27 @@
     renderToggle();
   };
 
+  function applyLang() {
+    $("langSelect").value = lang;
+    document.documentElement.lang = lang;
+    $("said").setAttribute("lang", lang);
+    $("said").placeholder = `Speak or type ${L().name}`;
+    $("drillLabel").textContent = `Say this in ${L().name}`;
+    document.title = `${L().name} practice`;
+  }
+  $("langSelect").onchange = () => {
+    if (busy || listening) { $("langSelect").value = lang; return; }
+    lang = $("langSelect").value;
+    try { localStorage.setItem("learnLang", lang); } catch {}
+    applyLang();
+    // Fresh start in the new language
+    talkHistory = []; drill = null; previous = []; stats = { done: 0, correct: 0 };
+    $("said").value = ""; updateButtons();
+    if (mode === "talk") startTalk(); else { $("talkView").innerHTML = ""; nextDrill(); }
+  };
+
   // ---------- start ----------
+  applyLang();
   renderToggle();
   renderTopics();
   setMode(mode);

@@ -58,7 +58,7 @@ app.get("/:file", (req, res, next) => {
 app.get("/health", (_req, res) => res.send("ok"));
 
 // =====================================================================
-// Learn Hindi: tutor conversation + sentence drills (plain HTTP, one user)
+// Language practice (Hindi, French): tutor conversation + sentence drills (plain HTTP, one user)
 // =====================================================================
 app.use("/api", express.json({ limit: "32kb" }));
 
@@ -79,8 +79,33 @@ setInterval(() => {
 
 const clip = (x, n) => String(x ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const TOPICS = ["Everyday chat", "Introduce yourself", "Food & cooking", "Shopping", "Directions & travel", "Family", "Work", "Health"];
-const LEVEL = "an English speaker who already knows some Hindi (about A2: basic phrases, simple present and past tense)";
-const ROMAN = "roman = simple English-letter transliteration as Indians type it in chats (e.g. \"aap kaise hain\"), no diacritics";
+// Languages the practice page can teach. Field "hi" in answers always holds the sentence in the
+// language being learned; "roman" holds the reading aid (transliteration or pronunciation).
+const LEARN = {
+  hi: {
+    name: "Hindi",
+    level: "an English speaker who already knows some Hindi (about A2: basic phrases, simple present and past tense)",
+    script: "Devanagari",
+    roman: "roman = simple English-letter transliteration as Indians type it in chats (e.g. \"aap kaise hain\"), no diacritics",
+    checks: "wrong verb endings or tense, gender agreement (gaya/gayi, accha/acchi), wrong postpositions (ko, se, mein, par), " +
+      "word order, aap/tum/tu politeness mismatches, missing words, English words that have a common Hindi word, and unnatural phrasing",
+    ignore: "speech-recognition spelling slips, missing punctuation, or chandrabindu/anusvara spelling differences",
+    hintEx: "paani = water, chahiye = need",
+  },
+  fr: {
+    name: "French",
+    level: "an English speaker who is a beginner to lower-intermediate in French (about A1–A2)",
+    script: "standard French spelling with correct accents",
+    roman: "roman = an easy pronunciation guide for English speakers, syllables separated by hyphens and the stressed syllable in CAPITALS " +
+      "(e.g. \"bohn-ZHOOR, kuh-MAHN sah VAH?\"); no IPA",
+    checks: "articles and noun gender (le/la/les, un/une), adjective agreement, verb conjugation and tense (passé composé with avoir or être, " +
+      "agreement of the past participle with être), tu/vous politeness, prepositions (à, de, en, au, chez), contractions (du, au, j'ai), " +
+      "negation (ne … pas), question forms, word order, English words that have a common French word, and unnatural phrasing",
+    ignore: "speech-recognition slips, missing punctuation, capital letters, or a missing accent that the recognizer dropped",
+    hintEx: "gare = station, où = where",
+  },
+};
+const learnLang = (code) => LEARN[code] || LEARN.hi;
 
 // Ask Claude for a structured answer. Claude must "call" a tool whose input matches the
 // schema, so the answer always arrives as valid JSON (no broken quotes or cut-off text).
@@ -177,6 +202,7 @@ function apiHandler(fn) {
 
 // Conversation with a tutor. Body: { topic, history: [{role:"assistant"|"user", text}], text }
 app.post("/api/tutor", apiHandler(async (body) => {
+  const L = learnLang(body.lang);
   const topic = TOPICS.includes(body.topic) ? body.topic : TOPICS[0];
   let history = Array.isArray(body.history) ? body.history : [];
   history = history
@@ -189,22 +215,22 @@ app.post("/api/tutor", apiHandler(async (body) => {
   const text = clip(body.text, 600);
 
   const system =
-    `You are a warm, patient Hindi tutor having a spoken conversation with ${LEVEL}. Topic: ${topic}.\n` +
+    `You are a warm, patient ${L.name} tutor having a spoken conversation with ${L.level}. Topic: ${topic}.\n` +
     `The learner's words come from speech recognition, so they may contain recognition slips or English words.\n` +
     `Your main job is to TEACH. Every turn:\n` +
     `1. feedback: check the learner's last message carefully, like a good teacher.\n` +
-    `   - Look for: wrong verb endings or tense, gender agreement (gaya/gayi, accha/acchi), wrong postpositions (ko, se, mein, par), ` +
-    `word order, aap/tum/tu politeness mismatches, missing words, English words that have a common Hindi word, and unnatural phrasing.\n` +
-    `   - Do NOT count speech-recognition spelling slips, missing punctuation, or chandrabindu/anusvara spelling differences as mistakes.\n` +
+    `   - Look for: ${L.checks}.\n` +
+    `   - Do NOT count ${L.ignore} as mistakes.\n` +
     `   - status: "perfect" (natural and correct), "minor" (understandable, small slip or more natural option), "mistakes" (grammar errors).\n` +
-    `   - fixes: one entry per mistake: wrong = the learner's words, right = the corrected words (Devanagari + roman in brackets), why = simple English reason. Empty list if perfect.\n` +
+    `   - fixes: one entry per mistake: wrong = the learner's words, right = the corrected words (${L.script}, then the roman reading aid in brackets), why = simple English reason. Empty list if perfect.\n` +
     `   - corrected: the full natural sentence they meant, with English meaning.\n` +
     `   - summary: one short encouraging English sentence (e.g. "Great sentence!" or "Nearly — just one verb ending to fix.").\n` +
     `   On the very first turn (no learner message yet) use status "perfect", empty fixes, and empty strings.\n` +
-    `2. reply: answer naturally in simple everyday Hindi: 1–2 short sentences, common words, then one easy question to keep them talking. ` +
+    `2. reply: answer naturally in simple everyday ${L.name}: 1–2 short sentences, common words, then one easy question to keep them talking. ` +
     `If they made a mistake, you may naturally reuse the correct form in your reply.\n` +
     `3. words: 0 to 2 useful words from your reply, each {hi, roman, en}.\n` +
-    ROMAN + ".";
+    `In every field named "hi", write ${L.name} in ${L.script}.\n` +
+    L.roman + ".";
 
   const messages = [{ role: "user", content: "(Start the conversation: greet me and ask a simple question about the topic.)" }];
   for (const h of history) messages.push(h);
@@ -224,30 +250,33 @@ app.post("/api/tutor", apiHandler(async (body) => {
 
 // Next drill sentence. Body: { topic, previous: ["english sentence", ...] }
 app.post("/api/drill/next", apiHandler(async (body) => {
+  const L = learnLang(body.lang);
   const topic = TOPICS.includes(body.topic) ? body.topic : TOPICS[0];
   const previous = (Array.isArray(body.previous) ? body.previous : []).slice(-15).map((p) => clip(p, 120));
   const system =
-    `You create speaking drills for ${LEVEL}. Topic: ${topic}.\n` +
-    `Give ONE everyday English sentence (4–9 words) that is useful in real life, and its most natural spoken Hindi.\n` +
+    `You create speaking drills for ${L.level}. Topic: ${topic}.\n` +
+    `Give ONE everyday English sentence (4–9 words) that is useful in real life, and its most natural spoken ${L.name}.\n` +
     `Vary grammar (questions, past tense, polite requests, negatives). Do not repeat or closely copy these: ${JSON.stringify(previous)}.\n` +
-    `Fields: en, hi (Devanagari), roman, hint (1–3 key Hindi words with meanings, e.g. paani = water, chahiye = need).\n` +
-    ROMAN + ".";
+    `Fields: en, hi (the ${L.name} sentence in ${L.script}), roman, hint (1–3 key ${L.name} words with meanings, e.g. ${L.hintEx}).\n` +
+    L.roman + ".";
   return askJSON(system, [{ role: "user", content: "Next sentence, please." }], 500, "drillNext");
 }));
 
 // Check a drill answer. Body: { en, hi, said }
 app.post("/api/drill/check", apiHandler(async (body) => {
+  const L = learnLang(body.lang);
   const en = clip(body.en, 200), hi = clip(body.hi, 200), said = clip(body.said, 400);
   if (!said) return { verdict: "wrong", better: { hi, roman: "" }, note: "I didn't hear anything. Tap the mic and try again." };
   const system =
-    `You check spoken Hindi answers from ${LEVEL}. Be encouraging and fair.\n` +
+    `You check spoken ${L.name} answers from ${L.level}. Be encouraging and fair.\n` +
     `The answer came through speech recognition: ignore spelling slips, punctuation and small recognition errors.\n` +
-    `Accept any natural Hindi with the same meaning, not only the model answer.\n` +
+    `Accept any natural ${L.name} with the same meaning, not only the model answer.\n` +
+    `Check especially: ${L.checks}. Do not count ${L.ignore}.\n` +
     `verdict: "correct" (right meaning, natural grammar), "close" (meaning clear but a small grammar or word mistake), "wrong" (meaning not conveyed).\n` +
     `better: the best correct version, staying as close as possible to what the learner said.\n` +
-    `Fields: verdict, better {hi, roman}, note (max 25 English words: what was good, and the one thing to fix).\n` +
-    ROMAN + ".";
-  const content = `English: ${en}\nModel Hindi answer: ${hi}\nLearner said: ${said}`;
+    `Fields: verdict, better {hi: ${L.name} in ${L.script}, roman}, note (max 25 English words: what was good, and the one thing to fix).\n` +
+    L.roman + ".";
+  const content = `English: ${en}\nModel ${L.name} answer: ${hi}\nLearner said: ${said}`;
   return askJSON(system, [{ role: "user", content }], 600, "drillCheck");
 }));
 

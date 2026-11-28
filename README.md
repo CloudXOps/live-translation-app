@@ -52,7 +52,10 @@ On each Android phone, open the app link in Chrome, tap **⋮ → Install app** 
 
 To get a real `.apk` file, paste the app link into **pwabuilder.com**, choose **Android → Generate**, and download the APK.
 
-## Learn Hindi
+## Language practice (Hindi, French)
+
+Pick **Hindi** or **French** from the title at the top of `/learn`, or open `/learn?lang=fr` to go straight to French. Hindi shows English letters under each sentence; French shows an easy pronunciation guide (e.g. *bohn-ZHOOR*).
+
 
 Open `/learn` (for example `https://your-app.onrender.com/learn`), or tap **Learn Hindi** on the start screen.
 
