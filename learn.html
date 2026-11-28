@@ -56,6 +56,23 @@
   .bubble.me { align-self: flex-end; background: #e8f0fe; font-size: 18px; }
   .bubble.tutor { align-self: flex-start; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-sm); border-bottom-left-radius: 6px; }
   .bubble.fix { align-self: flex-end; background: var(--warn-soft); border: 1px solid #fde68a; max-width: 92%; }
+  .fb { align-self: flex-end; width: 92%; border-radius: 16px; padding: 12px 14px; border: 1px solid; margin-top: -4px; }
+  .fb.perfect { background: var(--ok-soft); border-color: #bbf7d0; }
+  .fb.minor { background: var(--warn-soft); border-color: #fde68a; }
+  .fb.mistakes { background: #fff7ed; border-color: #fed7aa; }
+  .fb-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  .fb.perfect .fb-head { color: var(--ok); } .fb.minor .fb-head { color: var(--warn); } .fb.mistakes .fb-head { color: #c2410c; }
+  .fb-head svg.i { width: 20px; height: 20px; }
+  .fixes { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .fixes li { background: rgba(255,255,255,.7); border-radius: 10px; padding: 8px 10px; font-size: 15px; line-height: 1.45; }
+  .fixes .wrong { color: var(--bad); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  .fixes .right { color: var(--ok); font-weight: 600; }
+  .fixes .why { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .fb .label { margin-top: 10px; }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--muted); background: none; border: 0; padding: 6px 2px; }
+  .toggle .sw { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; }
+  .toggle .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: left .15s; }
+  .toggle.on .sw { background: var(--accent); } .toggle.on .sw::after { left: 16px; }
   .label { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
   .fix .label { color: var(--warn); }
   .hi { font-size: 24px; line-height: 1.4; }
@@ -127,7 +144,10 @@
 <header>
   <div class="top">
     <h1>Learn <span>हिंदी</span></h1>
+    <div style="display:flex;align-items:center;gap:10px">
+    <button class="toggle" id="enToggle" aria-pressed="true"><span class="sw"></span>English</button>
     <a class="back" href="/"><svg class="i" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/></svg>Translator</a>
+    </div>
   </div>
   <div class="tabs" role="tablist">
     <button class="tab active" data-mode="talk" role="tab"><svg class="i" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Conversation</button>
@@ -178,6 +198,14 @@
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   let mode = "talk";
+  let showEnglish = true;
+  try { showEnglish = localStorage.getItem("learnShowEn") !== "0"; } catch {}
+  function renderToggle() {
+    $("enToggle").classList.toggle("on", showEnglish);
+    $("enToggle").setAttribute("aria-pressed", String(showEnglish));
+    document.querySelectorAll(".en[data-togglable]").forEach((e) => (e.style.display = showEnglish ? "block" : "none"));
+    document.querySelectorAll(".show-meaning").forEach((b) => (b.style.display = showEnglish ? "none" : "inline-block"));
+  }
   let topic = TOPICS[0];
   let busy = false;
   try {
@@ -212,8 +240,10 @@
     if (item.en) {
       const en = el("div", "en", item.en);
       if (hideEn && !showEn) {
-        en.style.display = "none";
-        const b = el("button", "text-btn", "Show meaning");
+        en.dataset.togglable = "1";
+        en.style.display = showEnglish ? "block" : "none";
+        const b = el("button", "text-btn show-meaning", "Show meaning");
+        b.style.display = showEnglish ? "none" : "inline-block";
         b.onclick = () => { en.style.display = "block"; b.remove(); };
         row.appendChild(b);
       }
@@ -287,8 +317,10 @@
 
   async function tutorTurn(text) {
     busy = true; updateButtons();
+    let meBubble = null;
     if (text) {
-      $("talkView").appendChild(el("div", "bubble me", text));
+      meBubble = el("div", "bubble me", text);
+      $("talkView").appendChild(meBubble);
     }
     const typing = el("div", "bubble tutor typing", "• • •");
     $("talkView").appendChild(typing); scrollDown();
@@ -296,13 +328,7 @@
       const data = await api("/api/tutor", { topic, history: talkHistory, text });
       typing.remove();
       if (text) talkHistory.push({ role: "user", text });
-      if (data.correction && data.correction.hi) {
-        const fix = el("div", "bubble fix");
-        fix.appendChild(el("div", "label", "Better way to say it"));
-        fix.appendChild(hindiBlock({ hi: data.correction.hi, roman: data.correction.roman }));
-        if (data.correction.note) fix.appendChild(el("div", "note", data.correction.note));
-        $("talkView").appendChild(fix);
-      }
+      if (text && data.feedback) $("talkView").appendChild(feedbackCard(data.feedback, text));
       const reply = data.reply || {};
       const b = el("div", "bubble tutor");
       b.appendChild(hindiBlock(reply));
@@ -314,12 +340,49 @@
       $("talkView").appendChild(b);
       talkHistory.push({ role: "assistant", text: reply.hi || "" });
       speak(reply.hi);
+      busy = false; updateButtons();
+      // Show your message and its feedback first (not just the newest line at the bottom).
+      if (meBubble) meBubble.scrollIntoView({ behavior: "smooth", block: "start" }); else scrollDown();
+      return;
     } catch (e) {
       typing.remove();
       $("talkView").appendChild(el("div", "error", e.message));
       if (text) { $("said").value = text; } // let them resend
     }
     busy = false; updateButtons(); scrollDown();
+  }
+
+  const ICON_OK = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>';
+  const ICON_EDIT = '<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+
+  // Feedback on what the learner said: ✓ or the mistakes, each "wrong → right" with a reason.
+  function feedbackCard(fb, said) {
+    const status = ["perfect", "minor", "mistakes"].includes(fb.status) ? fb.status : "minor";
+    const fixes = Array.isArray(fb.fixes) ? fb.fixes.filter((f) => f && (f.wrong || f.right)) : [];
+    const card = el("div", "fb " + status);
+    const head = el("div", "fb-head");
+    head.innerHTML = status === "perfect" ? ICON_OK : ICON_EDIT;
+    head.appendChild(document.createTextNode(
+      fb.summary || (status === "perfect" ? "Perfect!" : fixes.length === 1 ? "One thing to fix" : "A few things to fix")));
+    card.appendChild(head);
+    if (fixes.length) {
+      const ul = el("ul", "fixes");
+      for (const f of fixes) {
+        const li = el("li");
+        li.appendChild(el("span", "wrong", f.wrong || "—"));
+        li.appendChild(document.createTextNode("  →  "));
+        li.appendChild(el("span", "right", f.right || ""));
+        if (f.why) li.appendChild(el("span", "why", f.why));
+        ul.appendChild(li);
+      }
+      card.appendChild(ul);
+    }
+    const c = fb.corrected || {};
+    if (c.hi && (status !== "perfect" || c.en)) {
+      card.appendChild(el("div", "label", status === "perfect" ? "Your sentence means" : "Correct sentence"));
+      card.appendChild(hindiBlock({ hi: c.hi, roman: c.roman, en: c.en }, { hideEn: false }));
+    }
+    return card;
   }
 
   // ---------- DRILL mode ----------
@@ -485,7 +548,14 @@
     try { r.start(); rec = r; } catch { setListening(false); }
   }
 
+  $("enToggle").onclick = () => {
+    showEnglish = !showEnglish;
+    try { localStorage.setItem("learnShowEn", showEnglish ? "1" : "0"); } catch {}
+    renderToggle();
+  };
+
   // ---------- start ----------
+  renderToggle();
   renderTopics();
   setMode(mode);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

@@ -91,16 +91,29 @@ const SCHEMAS = {
   tutor: {
     type: "object",
     properties: {
-      correction: {
+      feedback: {
         type: "object",
-        description: "Use empty strings for all three fields when the learner's Hindi was fine.",
-        properties: { hi: S, roman: S, note: S },
-        required: ["hi", "roman", "note"],
+        description: "Feedback on the learner's last message. Always filled when the learner said something.",
+        properties: {
+          status: { type: "string", enum: ["perfect", "minor", "mistakes"] },
+          summary: { type: "string", description: "One short, encouraging English sentence about their sentence." },
+          corrected: { type: "object", properties: { hi: S, roman: S, en: S }, required: ["hi", "roman", "en"],
+            description: "The full natural sentence they meant (their own sentence if perfect), with English meaning." },
+          fixes: {
+            type: "array", maxItems: 4,
+            items: {
+              type: "object",
+              properties: { wrong: S, right: S, why: { type: "string", description: "Simple English, max 15 words" } },
+              required: ["wrong", "right", "why"],
+            },
+          },
+        },
+        required: ["status", "summary", "corrected", "fixes"],
       },
       reply: HI_ITEM,
       words: { type: "array", items: HI_ITEM, maxItems: 2 },
     },
-    required: ["correction", "reply", "words"],
+    required: ["feedback", "reply", "words"],
   },
   drillNext: {
     type: "object",
@@ -178,13 +191,19 @@ app.post("/api/tutor", apiHandler(async (body) => {
   const system =
     `You are a warm, patient Hindi tutor having a spoken conversation with ${LEVEL}. Topic: ${topic}.\n` +
     `The learner's words come from speech recognition, so they may contain recognition slips or English words.\n` +
-    `Each turn:\n` +
-    `1. If the learner's Hindi had a mistake, unnatural phrasing or English words, give the corrected, natural version and a short friendly explanation. If it was fine, leave the correction fields empty. Never correct pure recognition spelling slips.\n` +
-    `2. Reply naturally in simple everyday Hindi: 1–2 short sentences, common words, then one easy question to keep them talking.\n` +
-    `Fields:\n` +
-    `- correction: {hi: corrected sentence in Devanagari, roman, note: max 20 English words on what changed and why}, or all three as empty strings if nothing to correct\n` +
-    `- reply: {hi: your reply in Devanagari, roman, en: English meaning}\n` +
-    `- words: 0 to 2 useful words from your reply, each {hi, roman, en}\n` +
+    `Your main job is to TEACH. Every turn:\n` +
+    `1. feedback: check the learner's last message carefully, like a good teacher.\n` +
+    `   - Look for: wrong verb endings or tense, gender agreement (gaya/gayi, accha/acchi), wrong postpositions (ko, se, mein, par), ` +
+    `word order, aap/tum/tu politeness mismatches, missing words, English words that have a common Hindi word, and unnatural phrasing.\n` +
+    `   - Do NOT count speech-recognition spelling slips, missing punctuation, or chandrabindu/anusvara spelling differences as mistakes.\n` +
+    `   - status: "perfect" (natural and correct), "minor" (understandable, small slip or more natural option), "mistakes" (grammar errors).\n` +
+    `   - fixes: one entry per mistake: wrong = the learner's words, right = the corrected words (Devanagari + roman in brackets), why = simple English reason. Empty list if perfect.\n` +
+    `   - corrected: the full natural sentence they meant, with English meaning.\n` +
+    `   - summary: one short encouraging English sentence (e.g. "Great sentence!" or "Nearly — just one verb ending to fix.").\n` +
+    `   On the very first turn (no learner message yet) use status "perfect", empty fixes, and empty strings.\n` +
+    `2. reply: answer naturally in simple everyday Hindi: 1–2 short sentences, common words, then one easy question to keep them talking. ` +
+    `If they made a mistake, you may naturally reuse the correct form in your reply.\n` +
+    `3. words: 0 to 2 useful words from your reply, each {hi, roman, en}.\n` +
     ROMAN + ".";
 
   const messages = [{ role: "user", content: "(Start the conversation: greet me and ask a simple question about the topic.)" }];
@@ -198,8 +217,8 @@ app.post("/api/tutor", apiHandler(async (body) => {
     if (last && last.role === m.role) last.content += "\n" + m.content;
     else merged.push({ ...m });
   }
-  const out = await askJSON(system, merged, 1200, "tutor");
-  if (out.correction && !String(out.correction.hi || "").trim()) out.correction = null;
+  const out = await askJSON(system, merged, 1500, "tutor");
+  if (!text) out.feedback = null; // first turn: nothing to give feedback on
   return out;
 }));
 
