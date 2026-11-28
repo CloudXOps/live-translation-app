@@ -43,6 +43,7 @@ function findFile(name) {
 }
 app.get(["/", "/index.html"], (_req, res) => {
   const p = findFile("index.html");
+  res.set("Cache-Control", "no-cache"); // phones always check for the newest version
   p ? res.sendFile(p) : res.status(500).send("index.html is missing — upload it to the same place as server.js.");
 });
 app.get("/:file", (req, res, next) => {
@@ -181,7 +182,11 @@ wss.on("connection", (ws) => {
     }
 
     if (msg.type === "join") {
-      const code = String(msg.room || "").replace(/[^0-9A-Za-z]/g, "").slice(0, 12);
+      // Everyone joins one shared conversation, whatever link or app version they opened.
+      // (Set SEPARATE_ROOMS=1 on Render to honour ?room=… links instead.)
+      const code = process.env.SEPARATE_ROOMS
+        ? String(msg.room || "").replace(/[^0-9A-Za-z]/g, "").slice(0, 12) || "main"
+        : "main";
       const lang = LANGS[msg.lang] ? msg.lang : null;
       const name = String(msg.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 24);
       if (!code || !lang) return send(ws, { type: "error", code: "bad_join" });
