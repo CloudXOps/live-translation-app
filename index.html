@@ -12,7 +12,7 @@
 <link rel="icon" href="/icon-192.png">
 <style>
   :root {
-    --bg: #f6f7f9; --surface: #ffffff; --text: #111827; --muted: #6b7280; --faint: #9ca3af;
+    --bg: #f6f7f9; --surface: #ffffff; --text: #111827; --muted: #4b5563; --faint: #9ca3af;
     --line: #e5e7eb; --line-strong: #d1d5db;
     --primary: #2563eb; --primary-soft: #eff4ff;
     --mic: #128c7e; --rec: #dc2626; --ok: #16a34a; --danger: #b91c1c; --danger-soft: #fef2f2;
@@ -35,14 +35,14 @@
   .brand-mark { width: 48px; height: 48px; border-radius: 12px; background: var(--primary); display: flex; align-items: center; justify-content: center; color: #fff; }
   .brand-mark svg.i { width: 26px; height: 26px; }
   .brand h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
-  .brand p { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
-  .field-label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .brand p { margin: 2px 0 0; font-size: 17px; color: var(--muted); }
+  .field-label { display: block; font-size: 15px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
   .langs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .lang-btn {
     position: relative; height: 84px; border-radius: var(--radius); border: 1.5px solid var(--line); background: var(--surface);
     color: var(--text); font-size: 26px; font-weight: 600; box-shadow: var(--shadow-sm); transition: border-color .15s, background .15s;
   }
-  .lang-btn small { display: block; font-size: 12px; font-weight: 600; color: var(--faint); letter-spacing: .06em; margin-top: 2px; font-family: Inter, sans-serif; }
+  .lang-btn small { display: block; font-size: 14px; font-weight: 600; color: var(--faint); letter-spacing: .06em; margin-top: 2px; font-family: Inter, sans-serif; }
   .lang-btn.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
   .lang-btn.selected::after {
     content: ""; position: absolute; top: 10px; right: 10px; width: 18px; height: 18px; border-radius: 50%;
@@ -53,16 +53,16 @@
     border: 1.5px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--faint);
   }
   .input-wrap:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
-  #nameInput { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 18px; background: transparent; font-family: inherit; color: var(--text); }
+  #nameInput { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 20px; background: transparent; font-family: inherit; color: var(--text); }
   #startBtn {
     height: 56px; border-radius: var(--radius); border: 0; background: var(--primary); color: #fff; font-size: 17px; font-weight: 600;
     display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 1px 2px rgba(37, 99, 235, .3);
   }
   #startBtn:disabled { background: #a7bff5; box-shadow: none; }
-  .link-btn { align-self: center; display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 500; padding: 8px 10px; border-radius: 10px; text-decoration: none; }
+  .link-btn { align-self: center; display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--muted); font-size: 16px; font-weight: 500; padding: 8px 10px; border-radius: 10px; text-decoration: none; }
   .link-btn svg.i { width: 18px; height: 18px; }
   .footer-links { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
-  .hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.55; }
+  .hint { margin: 0; font-size: 15px; color: var(--muted); text-align: center; line-height: 1.55; }
   .warn { color: var(--danger); }
 
   /* ---------- Conversation ---------- */
@@ -80,15 +80,15 @@
   #partnerStatus.on .avatar::after { background: var(--ok); }
   #partnerStatus:not(.on) .avatar::after { animation: blink 1.4s infinite; }
   .who { min-width: 0; }
-  #partnerName { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; display: block; }
-  #partnerState { font-size: 13px; color: var(--muted); }
+  #partnerName { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; display: block; }
+  #partnerState { font-size: 15px; color: var(--muted); }
   #partnerStatus.on #partnerState { color: var(--ok); }
-  #roomLabel { font-size: 13px; font-weight: 500; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+  #roomLabel { font-size: 15px; font-weight: 500; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
 
   #log { flex: 1; overflow-y: auto; padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; }
   .msg { max-width: 86%; padding: 12px 14px; border-radius: 18px; line-height: 1.45; }
-  .msg.mine { align-self: flex-end; background: var(--primary-soft); border: 1px solid #dbe6fe; border-bottom-right-radius: 6px; font-size: 17px; }
-  .msg.theirs { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 6px; font-size: 23px; box-shadow: var(--shadow-sm); }
+  .msg.mine { align-self: flex-end; background: var(--primary-soft); border: 1px solid #dbe6fe; border-bottom-right-radius: 6px; font-size: 19px; }
+  .msg.theirs { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 6px; font-size: 26px; box-shadow: var(--shadow-sm); }
   .msg .meta { margin-top: 6px; display: flex; gap: 8px; align-items: center; justify-content: flex-end; min-height: 18px; }
   .msg.theirs .meta { justify-content: flex-start; }
   .msg .replay {
@@ -101,13 +101,13 @@
   .tick-err { color: var(--danger); display: inline-flex; }
   .tick-sent svg.i, .tick-done svg.i { width: 18px; height: 18px; }
   .msg.err { border-color: #fecaca; background: var(--danger-soft); }
-  .err-detail { font-size: 12px; color: var(--danger); margin-top: 4px; font-family: Inter, sans-serif; }
+  .err-detail { font-size: 15px; color: var(--danger); margin-top: 4px; font-family: Inter, sans-serif; }
   .typing::after { content: "•••"; letter-spacing: 3px; color: var(--faint); animation: blink 1s infinite; }
   @keyframes blink { 50% { opacity: .25; } }
 
   footer { flex: none; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
   .pending-row { display: flex; gap: 8px; align-items: stretch; }
-  #interim { flex: 1; min-height: 0; font-size: 18px; color: var(--muted); line-height: 1.45; max-height: 28vh; overflow-y: auto; }
+  #interim { flex: 1; min-height: 0; font-size: 20px; color: var(--muted); line-height: 1.45; max-height: 28vh; overflow-y: auto; }
   #interim.pending { color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 2px; }
   #hearBtn {
     flex: 0 0 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--primary);
