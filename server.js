@@ -82,13 +82,72 @@ const TOPICS = ["Everyday chat", "Introduce yourself", "Food & cooking", "Shoppi
 const LEVEL = "an English speaker who already knows some Hindi (about A2: basic phrases, simple present and past tense)";
 const ROMAN = "roman = simple English-letter transliteration as Indians type it in chats (e.g. \"aap kaise hain\"), no diacritics";
 
-async function askJSON(system, messages, maxTokens = 700) {
-  const msg = await anthropic.messages.create({ model: MODEL, max_tokens: maxTokens, system, messages });
-  const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("The tutor's answer was not in the expected format.");
-  return JSON.parse(text.slice(start, end + 1));
+// Ask Claude for a structured answer. Claude must "call" a tool whose input matches the
+// schema, so the answer always arrives as valid JSON (no broken quotes or cut-off text).
+// One automatic retry if anything still goes wrong.
+const S = { type: "string" };
+const HI_ITEM = { type: "object", properties: { hi: S, roman: S, en: S }, required: ["hi", "roman", "en"] };
+const SCHEMAS = {
+  tutor: {
+    type: "object",
+    properties: {
+      correction: {
+        type: "object",
+        description: "Use empty strings for all three fields when the learner's Hindi was fine.",
+        properties: { hi: S, roman: S, note: S },
+        required: ["hi", "roman", "note"],
+      },
+      reply: HI_ITEM,
+      words: { type: "array", items: HI_ITEM, maxItems: 2 },
+    },
+    required: ["correction", "reply", "words"],
+  },
+  drillNext: {
+    type: "object",
+    properties: { en: S, hi: S, roman: S, hint: S },
+    required: ["en", "hi", "roman", "hint"],
+  },
+  drillCheck: {
+    type: "object",
+    properties: {
+      verdict: { type: "string", enum: ["correct", "close", "wrong"] },
+      better: { type: "object", properties: { hi: S, roman: S }, required: ["hi", "roman"] },
+      note: S,
+    },
+    required: ["verdict", "better", "note"],
+  },
+};
+
+async function askJSON(system, messages, maxTokens, schemaName) {
+  const tool = { name: "answer", description: "Return your answer.", input_schema: SCHEMAS[schemaName] };
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const msg = await anthropic.messages.create({
+        model: MODEL,
+        max_tokens: maxTokens,
+        system: system + "\nGive your answer by calling the answer tool.",
+        messages,
+        tools: [tool],
+        tool_choice: { type: "tool", name: "answer" },
+      });
+      const use = msg.content.find((b) => b.type === "tool_use");
+      if (use && use.input && typeof use.input === "object") return use.input;
+      // Fallback: JSON in plain text.
+      const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+      const a = text.indexOf("{"), b = text.lastIndexOf("}");
+      if (a >= 0 && b > a) return JSON.parse(text.slice(a, b + 1));
+      throw new Error("no structured answer");
+    } catch (err) {
+      lastErr = err;
+      if (err?.status && err.status !== 529 && err.status !== 500) break; // auth, credits, etc.: don't retry
+    }
+  }
+  if (lastErr && !lastErr.status) {
+    const e = new Error("The tutor's reply came out garbled. Please tap send again.");
+    throw e;
+  }
+  throw lastErr;
 }
 
 function apiHandler(fn) {
@@ -120,12 +179,12 @@ app.post("/api/tutor", apiHandler(async (body) => {
     `You are a warm, patient Hindi tutor having a spoken conversation with ${LEVEL}. Topic: ${topic}.\n` +
     `The learner's words come from speech recognition, so they may contain recognition slips or English words.\n` +
     `Each turn:\n` +
-    `1. If the learner's Hindi had a mistake, unnatural phrasing or English words, give the corrected, natural version and a short friendly explanation. If it was fine, correction is null. Never correct pure recognition spelling slips.\n` +
+    `1. If the learner's Hindi had a mistake, unnatural phrasing or English words, give the corrected, natural version and a short friendly explanation. If it was fine, leave the correction fields empty. Never correct pure recognition spelling slips.\n` +
     `2. Reply naturally in simple everyday Hindi: 1–2 short sentences, common words, then one easy question to keep them talking.\n` +
-    `Answer ONLY with JSON, no other text:\n` +
-    `{"correction": null or {"hi": "corrected sentence in Devanagari", "roman": "...", "note": "max 20 English words: what changed and why"},\n` +
-    ` "reply": {"hi": "your reply in Devanagari", "roman": "...", "en": "English meaning"},\n` +
-    ` "words": [0 to 2 useful words from your reply: {"hi": "...", "roman": "...", "en": "..."}]}\n` +
+    `Fields:\n` +
+    `- correction: {hi: corrected sentence in Devanagari, roman, note: max 20 English words on what changed and why}, or all three as empty strings if nothing to correct\n` +
+    `- reply: {hi: your reply in Devanagari, roman, en: English meaning}\n` +
+    `- words: 0 to 2 useful words from your reply, each {hi, roman, en}\n` +
     ROMAN + ".";
 
   const messages = [{ role: "user", content: "(Start the conversation: greet me and ask a simple question about the topic.)" }];
@@ -139,7 +198,9 @@ app.post("/api/tutor", apiHandler(async (body) => {
     if (last && last.role === m.role) last.content += "\n" + m.content;
     else merged.push({ ...m });
   }
-  return askJSON(system, merged);
+  const out = await askJSON(system, merged, 1200, "tutor");
+  if (out.correction && !String(out.correction.hi || "").trim()) out.correction = null;
+  return out;
 }));
 
 // Next drill sentence. Body: { topic, previous: ["english sentence", ...] }
@@ -150,9 +211,9 @@ app.post("/api/drill/next", apiHandler(async (body) => {
     `You create speaking drills for ${LEVEL}. Topic: ${topic}.\n` +
     `Give ONE everyday English sentence (4–9 words) that is useful in real life, and its most natural spoken Hindi.\n` +
     `Vary grammar (questions, past tense, polite requests, negatives). Do not repeat or closely copy these: ${JSON.stringify(previous)}.\n` +
-    `Answer ONLY with JSON: {"en": "...", "hi": "Devanagari", "roman": "...", "hint": "1–3 key Hindi words with meanings, e.g. 'paani = water, chahiye = need'"}\n` +
+    `Fields: en, hi (Devanagari), roman, hint (1–3 key Hindi words with meanings, e.g. paani = water, chahiye = need).\n` +
     ROMAN + ".";
-  return askJSON(system, [{ role: "user", content: "Next sentence, please." }], 300);
+  return askJSON(system, [{ role: "user", content: "Next sentence, please." }], 500, "drillNext");
 }));
 
 // Check a drill answer. Body: { en, hi, said }
@@ -165,10 +226,10 @@ app.post("/api/drill/check", apiHandler(async (body) => {
     `Accept any natural Hindi with the same meaning, not only the model answer.\n` +
     `verdict: "correct" (right meaning, natural grammar), "close" (meaning clear but a small grammar or word mistake), "wrong" (meaning not conveyed).\n` +
     `better: the best correct version, staying as close as possible to what the learner said.\n` +
-    `Answer ONLY with JSON: {"verdict": "correct"|"close"|"wrong", "better": {"hi": "...", "roman": "..."}, "note": "max 25 English words: what was good, and the one thing to fix"}\n` +
+    `Fields: verdict, better {hi, roman}, note (max 25 English words: what was good, and the one thing to fix).\n` +
     ROMAN + ".";
   const content = `English: ${en}\nModel Hindi answer: ${hi}\nLearner said: ${said}`;
-  return askJSON(system, [{ role: "user", content }], 300);
+  return askJSON(system, [{ role: "user", content }], 600, "drillCheck");
 }));
 
 const server = createServer(app);
