@@ -1,0 +1,18 @@
+{
+  "name": "hindi-telugu-translator",
+  "version": "1.0.0",
+  "description": "Two-phone live Hindi <-> Telugu speech translator using the Claude API",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "express": "^4.19.2",
+    "ws": "^8.17.0"
+  }
+}
